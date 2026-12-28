@@ -1,0 +1,256 @@
+{
+  "shows": [
+    {
+      "key": "smw",
+      "title": "Smoky Mountain Wrestling",
+      "aliases": [
+        "SMW"
+      ],
+      "year": 1992,
+      "tvdb": 379299,
+      "studio": "Smoky Mountain Wrestling",
+      "summary": "Jim Cornette's Appalachian territory, and one of the last of its kind. Weekly television taped in small towns around Tennessee, Kentucky, Virginia and the Carolinas, from February 1992 until the company closed in late 1995.",
+      "runs": [
+        [
+          "1992-02-01",
+          "1995-11-25"
+        ]
+      ],
+      "recaps": [
+        "SMW TV"
+      ]
+    },
+    {
+      "key": "cwa",
+      "title": "CWA Championship Wrestling",
+      "aliases": [
+        "CWA Memphis Wrestling",
+        "CWA Memphis Championship Wrestling",
+        "Continental Wrestling Association"
+      ],
+      "year": 1977,
+      "tvdb": 377379,
+      "studio": "Continental Wrestling Association",
+      "summary": "Saturday morning studio wrestling from Memphis, Tennessee, hosted for most of its run by Lance Russell and Dave Brown and built around Jerry Lawler. The promotion became the USWA in 1989 and the show carried on until 1997.",
+      "runs": [
+        [
+          "1977-03-19",
+          "1997-10-18"
+        ]
+      ],
+      "recaps": [
+        "CWA TV"
+      ]
+    },
+    {
+      "key": "midsouth",
+      "title": "Mid-South Wrestling",
+      "aliases": [
+        "Mid South Wrestling",
+        "Mid-South Wrestling (UWF)",
+        "MSW"
+      ],
+      "year": 1979,
+      "tvdb": 359295,
+      "studio": "Mid-South Wrestling Association",
+      "summary": "Bill Watts' hard-hitting territory across Louisiana, Oklahoma, Mississippi and Arkansas. It went national as the Universal Wrestling Federation in 1986 and was sold to Jim Crockett Promotions the following year.",
+      "runs": [
+        [
+          "1979-09-15",
+          "1987-12-26"
+        ]
+      ],
+      "recaps": [
+        "MSW TV"
+      ],
+      "reviews411": {
+        "slug": "mid-south-wrestling",
+        "from": "1984-01-07",
+        "to": "1985-12-28"
+      }
+    },
+    {
+      "key": "wccw",
+      "title": "World Class Championship Wrestling",
+      "aliases": [
+        "WCCW"
+      ],
+      "year": 1981,
+      "first_season_year": 1982,
+      "tvdb": 396656,
+      "studio": "World Class Championship Wrestling",
+      "summary": "The Von Erich family's Dallas promotion, taped at the Sportatorium and syndicated far beyond Texas. Home of the Von Erichs' long feud with the Fabulous Freebirds.",
+      "runs": [
+        [
+          "1981-12-26",
+          "1991-06-08"
+        ]
+      ],
+      "recaps": [
+        "World Class Championship Wrestling TV",
+        "WCCW TV"
+      ],
+      "off": [
+        "1982-12-25"
+      ]
+    },
+    {
+      "key": "superstars",
+      "title": "WWF Superstars",
+      "aliases": [
+        "WWF Superstars of Wrestling",
+        "WWE Superstars of Wrestling"
+      ],
+      "year": 1986,
+      "tvdb": 384769,
+      "studio": "WWE",
+      "summary": "The World Wrestling Federation's flagship syndicated show before Monday Night Raw, mixing short matches with interviews and the angles that built to pay-per-view.",
+      "runs": [
+        [
+          "1986-09-06",
+          "1996-09-14"
+        ],
+        [
+          "1996-09-22",
+          "2001-08-19"
+        ]
+      ],
+      "recaps": [
+        "WWF Superstars"
+      ]
+    },
+    {
+      "key": "challenge",
+      "title": "WWF Wrestling Challenge",
+      "aliases": [
+        "Wrestling Challenge"
+      ],
+      "year": 1986,
+      "tvdb": 73985,
+      "studio": "WWE",
+      "summary": "The World Wrestling Federation's second syndicated show, running alongside Superstars from 1986 to 1995.",
+      "runs": [
+        [
+          "1986-09-06",
+          "1986-12-27"
+        ],
+        [
+          "1987-01-04",
+          "1995-08-27"
+        ]
+      ],
+      "recaps": [
+        "WWF Wrestling Challenge"
+      ]
+    },
+    {
+      "key": "shotgun",
+      "title": "WWF Shotgun Saturday Night",
+      "aliases": [
+        "Shotgun Saturday Night"
+      ],
+      "year": 1997,
+      "tvdb": 401286,
+      "studio": "WWE",
+      "summary": "A late-night WWF show that began in New York nightclubs in January 1997, then settled into a regular weekend show until 1999.",
+      "runs": [
+        [
+          "1997-01-04",
+          "1999-08-21"
+        ]
+      ],
+      "recaps": [
+        "WWF Shotgun Saturday Night"
+      ]
+    },
+    {
+      "key": "heat",
+      "title": "WWF Sunday Night Heat",
+      "aliases": [
+        "Sunday Night Heat",
+        "WWE Sunday Night Heat",
+        "WWF Heat",
+        "WWE Heat"
+      ],
+      "year": 1998,
+      "tvdb": 72174,
+      "studio": "WWE",
+      "summary": "The WWF's Sunday show from August 1998, often used to warm up for that night's pay-per-view, and later a home for wrestlers further down the Raw card.",
+      "runs": [
+        [
+          "1998-08-02",
+          "2005-12-25"
+        ]
+      ],
+      "recaps": [
+        "WWF Heat",
+        "WWE Heat"
+      ]
+    },
+    {
+      "key": "velocity",
+      "title": "WWE Velocity",
+      "aliases": [
+        "Velocity (WWE)"
+      ],
+      "year": 2002,
+      "tvdb": 405249,
+      "studio": "WWE",
+      "summary": "SmackDown's weekend companion show from 2002 to 2006, with room for cruiserweights and tag teams.",
+      "runs": [
+        [
+          "2002-05-25",
+          "2006-06-10"
+        ]
+      ],
+      "recaps": [
+        "WWE Velocity"
+      ]
+    },
+    {
+      "key": "wcwsn",
+      "title": "WCW Saturday Night",
+      "aliases": [
+        "WCW Saturday Night on TBS"
+      ],
+      "year": 1992,
+      "tvdb": 71062,
+      "studio": "World Championship Wrestling",
+      "summary": "World Championship Wrestling's long-running Saturday evening show on TBS, its flagship until Monday Nitro arrived in 1995.",
+      "runs": [
+        [
+          "1992-04-04",
+          "2000-08-19"
+        ]
+      ],
+      "off": [
+        "1997-05-03",
+        "1999-12-25",
+        "2000-01-01"
+      ],
+      "recaps": [
+        "WCW Saturday Night"
+      ]
+    },
+    {
+      "key": "ecwtnn",
+      "title": "ECW on TNN",
+      "aliases": [
+        "Extreme Championship Wrestling on TNN"
+      ],
+      "year": 1999,
+      "tvdb": 76780,
+      "studio": "Extreme Championship Wrestling",
+      "summary": "Extreme Championship Wrestling's only national cable show, on TNN from August 1999 to October 2000.",
+      "runs": [
+        [
+          "1999-08-27",
+          "2000-10-06"
+        ]
+      ],
+      "recaps": [
+        "ECW on TNN"
+      ]
+    }
+  ]
+}
