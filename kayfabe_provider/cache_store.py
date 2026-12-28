@@ -1,4 +1,4 @@
-"""Optional SQLite file behind the in-memory cache (WRESTLING_CACHE_FILE).
+"""Optional SQLite file behind the in-memory cache (KAYFABE_CACHE_FILE).
 
 Ported from TheTVDB-Provider 1.3.2, by way of TVmaze-Provider.
 
@@ -11,11 +11,11 @@ entry keeps the time it was first stored, so a restart never makes
 anything live longer than it would have.
 
 Entries are stored zlib-compressed. Episode lists are big and very
-repetitive, and the file is capped by size (WRESTLING_CACHE_FILE_MAX_MB),
+repetitive, and the file is capped by size (KAYFABE_CACHE_FILE_MAX_MB),
 oldest dropped first, with the freed space handed back so the file doesn't
 stay at its peak.
 
-Off unless WRESTLING_CACHE_FILE is set. Whatever goes wrong with the file - bad
+Off unless KAYFABE_CACHE_FILE is set. Whatever goes wrong with the file - bad
 path, no permission, disk full, locked - the layer turns itself off with
 one log line and the provider carries on in memory. A file that isn't a
 database any more is moved aside to <name>.bad and started fresh, and one
@@ -46,7 +46,7 @@ _shared_lock = threading.Lock()
 
 
 def shared(config):
-    """The one Store for WRESTLING_CACHE_FILE, or None when it isn't set."""
+    """The one Store for KAYFABE_CACHE_FILE, or None when it isn't set."""
     path = config.cache_file
     if not path:
         return None

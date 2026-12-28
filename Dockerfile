@@ -8,14 +8,14 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY wrestling_provider/ ./wrestling_provider/
+COPY kayfabe_provider/ ./kayfabe_provider/
 COPY wsgi.py .
 
-RUN useradd --create-home --uid 1000 wrestling \
- && mkdir /data && chown wrestling:wrestling /data
-# Only used when WRESTLING_CACHE_FILE points here (/data/cache.db). Owned by
-# wrestling so a named volume mounted on it is writable without a chown.
-USER wrestling
+RUN useradd --create-home --uid 1000 kayfabe \
+ && mkdir /data && chown kayfabe:kayfabe /data
+# Only used when KAYFABE_CACHE_FILE points here (/data/cache.db). Owned by
+# kayfabe so a named volume mounted on it is writable without a chown.
+USER kayfabe
 
 # 8084, so this can run alongside providers on 8080 to 8083.
 EXPOSE 8084

@@ -1,10 +1,10 @@
 services:
-  wrestling-provider:
-    # :latest follows the newest tagged release. Pin to an exact version in
-    # production, e.g. ghcr.io/o51r15/wrestling-provider:0.1.0
-    # :dev is the development stream and will break.
-    image: ghcr.io/o51r15/wrestling-provider:latest
-    container_name: wrestling-provider
+  kayfabe-provider:
+    # There is no release yet, so this is the development image. It follows
+    # the latest commit and can break. :latest and version tags start with
+    # the first release.
+    image: ghcr.io/o51r15/kayfabe-provider:dev
+    container_name: kayfabe-provider
     restart: unless-stopped
     ports:
       # 8084, so this runs alongside other providers on 8080 to 8083.
@@ -15,7 +15,7 @@ services:
       # updates, so they aren't asked for it all again. The container runs
       # as uid 1000, so the folder must be writable by it:
       #   mkdir data && sudo chown 1000:1000 data
-      - WRESTLING_CACHE_FILE=/data/cache.db
+      - KAYFABE_CACHE_FILE=/data/cache.db
     volumes:
       - ./data:/data
     # Optional. Nothing in .env is required; see .env.example.

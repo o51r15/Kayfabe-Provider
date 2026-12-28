@@ -8,7 +8,7 @@
   read page by page. Their addresses follow the air date.
 
 Seasons are read in the background. A Plex request waits for its season up
-to WRESTLING_WAIT seconds, then answers with what there is; the reading
+to KAYFABE_WAIT seconds, then answers with what there is; the reading
 carries on and the next refresh gets the rest.
 
 What is kept is the card (see cards.py), never the page.
@@ -31,7 +31,7 @@ PAGE = 100
 MAX_PAGES = 30
 
 _cache = Cache(max_entries=config.cache_max_entries,
-               store=cache_store.shared(config), namespace='wrestling')
+               store=cache_store.shared(config), namespace='kayfabe')
 
 DATE_RE = re.compile(r'^[\s:\u2013-]*(\d{1,2})/(\d{1,2})/(\d{4})\b')
 

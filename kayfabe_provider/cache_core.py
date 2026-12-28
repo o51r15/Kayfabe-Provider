@@ -22,9 +22,9 @@ NEGATIVE = object()      # cached knowledge that upstream has nothing
 
 
 class Cache(object):
-    def __init__(self, max_entries=2000, store=None, namespace='wrestling'):
+    def __init__(self, max_entries=2000, store=None, namespace='kayfabe'):
         self.max_entries = max_entries
-        # Optional cache_store.Store behind this one (WRESTLING_CACHE_FILE).
+        # Optional cache_store.Store behind this one (KAYFABE_CACHE_FILE).
         # Memory stays in front; the file only answers a memory miss.
         self.store = store
         self.namespace = namespace

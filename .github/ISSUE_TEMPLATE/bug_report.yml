@@ -1,0 +1,67 @@
+name: Bug report
+description: Something matched wrongly, came up wrong, or didn't come up at all
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, open `/kayfabe/selftest?q=<show>` and `/health` on your
+        deployment. The selftest finds the show, lists its recaps and reads a
+        season, and that output often identifies the problem on its own.
+
+  - type: input
+    id: version
+    attributes:
+      label: Image tag or commit
+      placeholder: "ghcr.io/o51r15/kayfabe-provider:dev, or a commit sha"
+    validations:
+      required: true
+
+  - type: input
+    id: pms
+    attributes:
+      label: Plex Media Server version
+    validations:
+      required: true
+
+  - type: dropdown
+    id: order
+    attributes:
+      label: Episode order set on the show
+      options:
+        - Library default / Aired
+        - By Year
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+      description: For a wrong or missing card, the show and the air date.
+    validations:
+      required: true
+
+  - type: textarea
+    id: selftest
+    attributes:
+      label: /kayfabe/selftest output
+      render: json
+
+  - type: textarea
+    id: health
+    attributes:
+      label: /health output
+      render: json
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Container logs around the failure
+      render: shell
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant KAYFABE_* settings
+      render: shell

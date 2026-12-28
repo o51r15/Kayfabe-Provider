@@ -1,7 +1,7 @@
 """Slow, polite GETs.
 
 The sites behind this provider are run by a few people for love of the
-thing. One request at a time to each, WRESTLING_REQUEST_DELAY seconds
+thing. One request at a time to each, KAYFABE_REQUEST_DELAY seconds
 apart (never under two), and a 429 or a run of errors is a reason to stop
 for a while, not to try harder.
 """

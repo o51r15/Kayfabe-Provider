@@ -1,6 +1,6 @@
 """Plex custom metadata provider for weekly wrestling television.
 
-One provider, at /wrestling. It knows a dozen shows most databases have
+One provider, at /kayfabe. It knows a dozen shows most databases have
 only dates for, and fills in who was on each episode from two recap sites.
 
 Implements the provider contract documented at
@@ -16,17 +16,17 @@ from .config import config
 
 log = logging.getLogger(__name__)
 
-PATH = '/wrestling'
+PATH = '/kayfabe'
 IDENTIFIER_RE = re.compile(r'^tv\.plex\.agents\.custom\.[A-Za-z0-9.]+$')
 
 
 def identifier_problems():
-    """What's wrong with WRESTLING_IDENTIFIER, as log lines; [] when
+    """What's wrong with KAYFABE_IDENTIFIER, as log lines; [] when
     nothing. Plex takes a malformed one without complaint and then fails
     every match, which is hard to trace back to the setting."""
     if IDENTIFIER_RE.match(config.identifier or ''):
         return []
-    return ['WRESTLING_IDENTIFIER=%r: Plex needs tv.plex.agents.custom. '
+    return ['KAYFABE_IDENTIFIER=%r: Plex needs tv.plex.agents.custom. '
             'followed by letters, numbers and dots only' % config.identifier]
 
 
@@ -37,7 +37,7 @@ def create_app():
 
     app = Flask(__name__)
     app.register_blueprint(
-        series.make_provider('wrestling', config.identifier, config.title),
+        series.make_provider('kayfabe', config.identifier, config.title),
         url_prefix=PATH)
 
     @app.route('/health')
@@ -81,10 +81,10 @@ def create_app():
         log.info('cache file %s: %d entries kept from before', store.path,
                  store.rows())
     elif store is not None:
-        log.error('WRESTLING_CACHE_FILE is set but not in use, so the cache '
+        log.error('KAYFABE_CACHE_FILE is set but not in use, so the cache '
                   'is in memory only: %s', store.error)
     else:
-        log.warning('no WRESTLING_CACHE_FILE: every restart reads the recap '
+        log.warning('no KAYFABE_CACHE_FILE: every restart reads the recap '
                     'sites again')
     for problem in identifier_problems():
         log.error(problem)

@@ -32,8 +32,8 @@ log = logging.getLogger(__name__)
 
 SHOW, SEASON, EPISODE = 2, 3, 4
 AIRED, YEAR = 'aired', 'year'
-ORDERS = ((AIRED, 'wrestlingAiring', 'Aired'),
-          (YEAR, 'wrestlingYear', 'By Year'))
+ORDERS = ((AIRED, 'kayfabeAiring', 'Aired'),
+          (YEAR, 'kayfabeYear', 'By Year'))
 NO_KEY = (None, None, None, None)
 
 _SEASON_RE = re.compile(r'^season-([a-z0-9]+)-(aired|year)-(\d+)$')
@@ -81,7 +81,7 @@ def from_plex_order(value):
     low = mapping.text_of(value).strip().lower()
     if low == 'aired' or low.endswith('airing'):
         return AIRED
-    if low in ('year', 'wrestlingyear'):
+    if low in ('year', 'kayfabeyear'):
         return YEAR
     return None
 
@@ -96,7 +96,7 @@ def requested_order(source):
 
 
 def season_types():
-    return [{'id': plex_id, 'source': 'wrestling', 'tag': label,
+    return [{'id': plex_id, 'source': 'kayfabe', 'tag': label,
              'title': '%s (%s)' % (config.title, label)}
             for _, plex_id, label in ORDERS]
 

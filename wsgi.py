@@ -1,4 +1,4 @@
-from wrestling_provider import create_app
+from kayfabe_provider import create_app
 
 app = create_app()
 

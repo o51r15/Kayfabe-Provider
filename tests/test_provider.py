@@ -15,15 +15,15 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 '..'))
-os.environ.pop('WRESTLING_CACHE_FILE', None)
-os.environ.setdefault('WRESTLING_LOG_LEVEL', 'CRITICAL')
+os.environ.pop('KAYFABE_CACHE_FILE', None)
+os.environ.setdefault('KAYFABE_LOG_LEVEL', 'CRITICAL')
 
-from wrestling_provider import (app, cards, catalog, mapping,  # noqa: E402
+from kayfabe_provider import (app, cards, catalog, mapping,  # noqa: E402
                                 matching, series, sources, web)
-from wrestling_provider.config import config  # noqa: E402
+from kayfabe_provider.config import config  # noqa: E402
 
 IDENT = config.identifier
-LIBRARY = '/wrestling/library/metadata'
+LIBRARY = '/kayfabe/library/metadata'
 
 NUMBERED = """<p>Written by: Somebody</p><p>SMW TV<br />Date: 1/2/1993<br />
 From: Knoxville, TN</p><p>Matches:<br />
@@ -372,7 +372,7 @@ class MetadataTest(Base):
         return self.client.get(LIBRARY + '/' + path)
 
     def test_manifest(self):
-        body = self.client.get('/wrestling').get_json()['MediaProvider']
+        body = self.client.get('/kayfabe').get_json()['MediaProvider']
         self.assertEqual(IDENT, body['identifier'])
         self.assertEqual([2, 3, 4], [t['type'] for t in body['Types']])
         self.assertEqual([], app.identifier_problems())
@@ -380,11 +380,11 @@ class MetadataTest(Base):
     def test_show(self):
         item = self.items(self.get('show-smw?includeChildren=1'))[0]
         self.assertEqual(4, item['Children']['size'])
-        self.assertEqual(['wrestlingAiring', 'wrestlingYear'],
+        self.assertEqual(['kayfabeAiring', 'kayfabeYear'],
                          [t['id'] for t in item['SeasonType']])
 
     def test_orders(self):
-        for order, want in (('tvdbAiring', 1), ('wrestlingYear', 1992)):
+        for order, want in (('tvdbAiring', 1), ('kayfabeYear', 1992)):
             rows = self.items(self.get(
                 'show-smw/children?X-Plex-Container-Size=50&episodeOrder='
                 + order))
@@ -517,7 +517,7 @@ class SourceTest(Base):
             self.assertEqual(want, sources.dated_title(title, 'SMW TV'))
 
     def test_selftest_and_health(self):
-        report = self.client.get('/wrestling/selftest').get_json()
+        report = self.client.get('/kayfabe/selftest').get_json()
         self.assertEqual('ok', report['status'], report)
         self.assertEqual(1 + 1, report['steps']['season']
                          ['episodesWithACard'])
@@ -551,9 +551,9 @@ class PoliteTest(unittest.TestCase):
         self.assertGreater(self.slept[0], 1.9)
 
     def test_floor(self):
-        with mock.patch.dict(os.environ, {'WRESTLING_REQUEST_DELAY': '0'}):
-            from wrestling_provider import config as module
-            self.assertEqual(2, module._int('WRESTLING_REQUEST_DELAY', 3,
+        with mock.patch.dict(os.environ, {'KAYFABE_REQUEST_DELAY': '0'}):
+            from kayfabe_provider import config as module
+            self.assertEqual(2, module._int('KAYFABE_REQUEST_DELAY', 3,
                                             least=2))
 
     def test_retry_after(self):
