@@ -51,13 +51,16 @@ def hint(hints, keys):
 
 
 def guid_values(hints):
-    """Every guid the hints carry, as strings."""
-    raw = hint(hints, GUID_KEYS)
+    """Every guid the hints carry, as strings, from every field that has
+    any: `guid` can hold one id and `Guid` the rest."""
     out = []
-    for item in raw if isinstance(raw, (list, tuple)) else [raw]:
-        value = text_of(item.get('id') if hasattr(item, 'get') else item)
-        if value.strip():
-            out.append(value.strip())
+    for key in GUID_KEYS:
+        raw = hint(hints, (key,))
+        for item in raw if isinstance(raw, (list, tuple)) else [raw]:
+            value = text_of(item.get('id') if hasattr(item, 'get')
+                            else item).strip()
+            if value and value not in out:
+                out.append(value)
     return out
 
 

@@ -318,6 +318,15 @@ class MatchTest(Base):
             self.assertEqual('show-smw', self.items(
                 self.match(type=2, **hints))[0]['ratingKey'])
 
+    def test_every_guid_is_read(self):
+        # metamirror sends one id in guid and all of them in Guid. Only
+        # the first field was read, an IMDb id, and nothing matched.
+        found = self.items(self.match(
+            type=2, guid='imdb://tt4007576',
+            Guid=[{'id': 'imdb://tt4007576'}, {'id': 'tvdb://379299'},
+                  {'id': 'tv.plex.agents.custom.tvdb://show/show-379299'}]))
+        self.assertEqual(['show-smw'], [i['ratingKey'] for i in found])
+
     def test_leftover_guid_has_to_fit(self):
         self.assertEqual([], self.items(self.match(
             type=2, title='Firefly', guid='tvdb://379299')))
