@@ -571,6 +571,12 @@ class PoliteTest(unittest.TestCase):
         self.assertIsNotNone(web.get('https://a.example/'))
         self.assertIn(7.0, self.slept)
 
+    def test_the_wait_is_passed_on(self):
+        self.assertEqual(0, web.busy_for())
+        self.session(*[Reply(status=429, headers={'Retry-After': '40'})] * 9)
+        self.assertIsNone(web.get('https://a.example/'))
+        self.assertIn(web.busy_for(), (40, 41))
+
     def test_gives_up_for_a_while(self):
         fake = self.session(*[Reply(status=503)] * 20)
         for _ in range(web.GIVE_UP_AFTER + 3):

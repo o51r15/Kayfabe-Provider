@@ -25,7 +25,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
-from . import cards, catalog, mapping, matching, sources
+from . import cards, catalog, mapping, matching, sources, web
 from .config import config, truthy
 
 log = logging.getLogger(__name__)
@@ -256,9 +256,13 @@ def make_provider(name, identifier, title):
         return jsonify({'error': 'not found'}), 404
 
     def unavailable():
-        return jsonify({'error': 'upstream unavailable',
+        resp = jsonify({'error': 'upstream unavailable',
                         'detail': 'a recap site did not answer; '
-                                  'try again'}), 503
+                                  'try again'})
+        busy = web.busy_for()
+        if busy:
+            resp.headers['Retry-After'] = str(busy)
+        return resp, 503
 
     def choose(source=None):
         """-> the order to serve, or None when Plex asked for one that

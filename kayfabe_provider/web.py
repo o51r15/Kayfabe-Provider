@@ -31,6 +31,7 @@ class Host(object):
         self.last = None
         self.failures = 0
         self.resting_until = 0.0
+        self.busy_until = 0.0  # a 429: when it wants to be asked again
         self.calls = 0
         self.errors = 0
 
@@ -70,6 +71,15 @@ def _wait(resp, attempt):
         return min(5 * (attempt + 1), 30)
 
 
+def busy_for():
+    """Seconds until every site here can be asked again, or 0."""
+    now = time.monotonic()
+    with _hosts_lock:
+        left = max([max(h.resting_until, h.busy_until) - now
+                    for h in _hosts.values()] or [0])
+    return int(left) + 1 if left > 0 else 0
+
+
 def get(url, params=None):
     """-> a requests.Response with any status under 500 except 429, or
     None when the site didn't give an answer (which is not a 'no')."""
@@ -95,6 +105,8 @@ def get(url, params=None):
                 host.failures = 0
                 return resp
             host.errors += 1
+            if resp is not None and resp.status_code == 429:
+                host.busy_until = time.monotonic() + _wait(resp, attempt)
             if attempt + 1 < config.retries:
                 time.sleep(_wait(resp, attempt))
         host.failures += 1
