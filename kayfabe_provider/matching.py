@@ -16,6 +16,7 @@ from . import catalog, mapping, maze
 SCORE_SURE, SCORE_FLOOR = 100, 82
 SCORE_YEARS_OFF, SCORE_GUESS = 60, 50
 
+PROMOTION_RE = re.compile(r'^(?:WWE|WWF|AEW|WCW|TNA|NWA)\b[\s:-]*')
 ARTICLE_RE = re.compile(r'^\s*(?:the|a|an)\s+', re.I)
 
 
@@ -44,6 +45,14 @@ def names(show):
     out = set()
     for name in [show['title']] + list(show.get('aliases') or []):
         out |= forms(name)
+        if show.get('numbers') == 'tvmaze':
+            # Sonarr's folders say "All Elite Wrestling - Battle of the
+            # Belts" and "The Monday Night War" for TVmaze's "AEW: Battle of
+            # the Belts" and "WWE Monday Night War". Only for a name that
+            # still says something without the promotion.
+            short = PROMOTION_RE.sub('', name)
+            if short != name and len(short.split()) >= 3:
+                out |= forms(short) | forms('All Elite Wrestling ' + short)
     return out
 
 
@@ -72,6 +81,15 @@ def fits_year(show, year):
     return first - 1 <= int(year) <= last
 
 
+def search(title):
+    """TVmaze for a folder's name. A dash on its own finds nothing there,
+    and neither does a promotion's full name."""
+    plain = re.sub(r'\s*[:_]\s*|\s+[-\u2013]\s+', ' ', title)
+    found = maze.search(plain)
+    short = re.sub(r'^All Elite Wrestling\s+', '', plain)
+    return found or (maze.search(short) if short != plain else [])
+
+
 def _scored(shows, wanted, year):
     found = [(show, score(show, wanted, year)) for show in shows]
     return sorted((f for f in found if f[1]), key=lambda f: -f[1])
@@ -94,7 +112,7 @@ def find(hints, title_keys=mapping.TITLE_KEYS, by_file=True):
         if not found or found[0][1] < SCORE_SURE:
             have = {show['key'] for show, _ in found}
             more = [show for show in map(catalog.from_maze,
-                                         maze.search(title))
+                                         search(title))
                     if show['key'] not in have]
             found = sorted(found + _scored(more, wanted, year),
                            key=lambda f: -f[1])

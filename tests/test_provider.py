@@ -176,9 +176,9 @@ class Sites(object):
             return None
         path = url.split('tvmaze.com', 1)[1].strip('/').split('/')
         if path[0] == 'search':
-            word = params['q'].casefold()
+            words = params['q'].casefold().split()
             return Reply([{'show': s} for s in self.maze.values()
-                          if word in s['name'].casefold()])
+                          if all(w in s['name'].casefold() for w in words)])
         if path[0] == 'lookup':
             for row in self.maze.values():
                 for kind, value in params.items():
@@ -639,6 +639,17 @@ class MazeTest(Base):
         # By year the same episodes count through the year.
         self.assertEqual([1, 2, 3], [e['index'] for e in self.get(
             'season-m90-year-2020/children')])
+
+    def test_folder_names(self):
+        self.sites.maze[92] = maze_show(92, 'AEW: Battle of the Rings')
+        self.sites.maze[93] = maze_show(93, 'WWE Icons')
+        for title in ('All Elite Wrestling - Battle of the Rings',
+                      'AEW - Battle of the Rings', 'Battle of the Rings'):
+            found = self.items(self.match(type=2, title=title))
+            self.assertEqual(['show-m92'], [i['ratingKey'] for i in found],
+                             title)
+        # One word could be anything.
+        self.assertEqual([], self.items(self.match(type=2, title='Icons')))
 
     def test_only_wrestling(self):
         self.assertEqual([], self.items(self.match(type=2, title='Firefly',
