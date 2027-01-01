@@ -8,7 +8,7 @@ A Plex metadata provider for professional wrestling television, from Raw and Dyn
 
 ## Development
 
-There's no release yet, only the `:dev` image, which follows the latest commit. The numbering has been checked against TheTVDB and the cards against the live sites, but it hasn't been run in a Plex library yet, so try it on a test library first. What was tested and how is on [Development](https://github.com/o51r15/Kayfabe-Provider/wiki/Development).
+There's no release yet, only the `:dev` image, which follows the latest commit. It hasn't been run in a Plex library yet and is being reworked: more of the older shows, and cast, crew and photos. Try it on a test library only. What was tested and how is on [Development](https://github.com/o51r15/Kayfabe-Provider/wiki/Development).
 
 ## Why
 
@@ -16,17 +16,17 @@ The general databases treat a weekly wrestling show like any other series. You g
 
 ## What it does
 
-It knows 58 weekly shows by name and numbers their episodes the way TheTVDB does. Each episode has its air date, the match card as a summary, and the wrestlers as its cast. No API key needed (PMS 1.43.0 and later).
+It knows 37 weekly shows by name. A season is a calendar year and episodes count up through it, which is how TheTVDB numbers weekly wrestling, though the two [drift apart](https://github.com/o51r15/Kayfabe-Provider/wiki/Episode-Ordering) where their dates differ. Each episode has its air date, the match card as a summary, and the wrestlers as its cast. No API key needed (PMS 1.43.0 and later).
 
 | | Shows |
 |---|---|
-| WWE | Raw, SmackDown, NXT, Main Event, Evolve, NXT UK, Level Up, 205 Live, Saturday Night's Main Event, Lucha Libre AAA, Superstars, Velocity, Heat, and the WWF's older shows back to 1971 |
+| WWE | Raw, SmackDown, NXT, Main Event, Evolve, NXT UK, Level Up, 205 Live, Saturday Night's Main Event, Lucha Libre AAA, Velocity, Heat, Metal, Superstars, Wrestling Challenge, Shotgun Saturday Night |
 | AEW and ROH | Dynamite, Collision, Rampage, Dark, Elevation, Ring of Honor |
 | TNA and NWA | Impact, Xplosion, Powerrr |
-| WCW | Nitro, Thunder, Saturday Night, WorldWide, Pro, Main Event, Power Hour |
+| WCW | Nitro, Thunder, Saturday Night |
 | ECW | Hardcore TV, ECW on TNN, and the WWE's version |
-| Territories | Smoky Mountain, Memphis, Mid-South, World Class, Georgia, Mid-Atlantic |
-| The rest | MLW Fusion, CMLL, Lucha Underground, OVW, NWA Wildside and a few more |
+| Territories | Smoky Mountain, Memphis, Mid-South, World Class |
+| The rest | Lucha Underground |
 
 Any other wrestling show is looked up on TVmaze, so Dark Side of the Ring, WWE Rivals or Total Divas match too, with TVmaze's titles and summaries. Anything that isn't wrestling is left alone.
 
@@ -68,7 +68,7 @@ Keep it on your LAN. Plex sends custom providers unauthenticated requests, and P
 
 The sites are read slowly on purpose. A recent season of a weekly show is about fifty pages and takes five or six minutes the first time, longer than Plex waits. Its episodes come up without cards at first, and Refresh Metadata a while later has the rest. After that it's all kept.
 
-Your files need `S02E02` in their names. Files named by Sonarr or for TheTVDB line up as they are, see [Episode Ordering](https://github.com/o51r15/Kayfabe-Provider/wiki/Episode-Ordering).
+Your files need `S02E02` in their names. Files named by Sonarr or for TheTVDB line up for some shows and not for others, see [Episode Ordering](https://github.com/o51r15/Kayfabe-Provider/wiki/Episode-Ordering).
 
 ## Settings
 
