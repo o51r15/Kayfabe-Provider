@@ -60,7 +60,7 @@ anywhere with nothing installed.
   `200` as authoritative. Return `503` or `404` instead.
 - One gunicorn worker, many threads. The cache and the pause between requests
   are in-process, and a second worker would be a second reader asking the same
-  small sites at the same time.
+  sites at the same time.
 - Two seconds between requests to a site is the floor, whatever is configured.
 - Only facts are kept from a recap: names, titles held, results, the place and
   the hosts. The recap's text is never stored, logged or sent.
@@ -75,9 +75,10 @@ how you checked.
 
 ## Scope
 
-Weekly wrestling television that other databases leave thin. Out of scope:
+Professional wrestling on television, all of it. Pay-per-views and home video
+are planned. Out of scope:
 
-- Raw, SmackDown and pay-per-views, which TheTVDB and TMDB already cover
-- Artwork, unless there's a source that can give it away
+- Anything that isn't wrestling
+- Pictures from sites that can't give them away
 - Anything that writes to your Plex library or touches media files
 - Provider-side authentication, until Plex's API actually supports it

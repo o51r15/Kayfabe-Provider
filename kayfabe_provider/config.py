@@ -6,10 +6,10 @@ settings.
 
 Differences from the TheTVDB and TVmaze providers worth knowing:
 
-* There is no API behind this one. Episode numbers and air dates come from
-  a small catalog that ships with it (shows.json), and what happened on
-  each episode comes from two recap sites, read slowly and kept for a long
-  time.
+* What happened on each episode comes from wrestling sites, read slowly
+  and kept for a long time. Numbers come from the catalog that ships with
+  it (shows.json). TVmaze fills in what those don't have: air dates of
+  running shows, posters, and shows nobody reviews match by match.
 * Nothing needs a key.
 * The recaps are other people's writing. Only facts are taken from them
   (who wrestled whom, where), and the text itself is never kept or sent.
@@ -50,12 +50,14 @@ def _int(name, default, least=0):
 
 class Config(object):
     # --- sources ---
-    # Each can be switched off. With both off, episodes still get their
-    # number and air date from the catalog.
+    # Each can be switched off. With TVmaze off there are only the shows
+    # whose dates are in the catalog, and no pictures.
     recaps = _bool('KAYFABE_RECAPS', True)
     recaps_base = _str('KAYFABE_RECAPS_BASE', 'https://wrestlingrecaps.com')
     reviews_411 = _bool('KAYFABE_411', True)
     reviews_411_base = _str('KAYFABE_411_BASE', 'https://411mania.com')
+    tvmaze = _bool('KAYFABE_TVMAZE', True)
+    tvmaze_base = _str('KAYFABE_TVMAZE_BASE', 'https://api.tvmaze.com')
     user_agent = _str('KAYFABE_USER_AGENT',
                       'kayfabe-provider (+https://github.com/o51r15/'
                       'Kayfabe-Provider)')
@@ -75,6 +77,11 @@ class Config(object):
     card_ttl = _int('KAYFABE_CACHE_TTL', 180 * 86400, least=3600)
     # The list of recaps a site has, which does grow.
     index_ttl = _int('KAYFABE_INDEX_TTL', 7 * 86400, least=3600)
+    # The newest page of 411mania's list: last night's review.
+    reviews_ttl = _int('KAYFABE_REVIEWS_TTL', 43200, least=3600)
+    # TVmaze: shows and searches, and episode lists.
+    show_ttl = _int('KAYFABE_SHOW_TTL', 7 * 86400, least=3600)
+    episodes_ttl = _int('KAYFABE_EPISODES_TTL', 43200, least=3600)
     cache_max_entries = _int('KAYFABE_CACHE_MAX_ENTRIES', 5000, least=100)
     cache_file = _str('KAYFABE_CACHE_FILE', '').strip()
     cache_file_max_mb = _int('KAYFABE_CACHE_FILE_MAX_MB', 100, least=1)
@@ -104,6 +111,8 @@ class Config(object):
     episode_titles = _str('KAYFABE_EPISODE_TITLES', 'date').strip().lower()
     include_cast = _bool('KAYFABE_INCLUDE_CAST', True)
     max_cast = _int('KAYFABE_MAX_CAST', 40)
+    # Posters and episode stills, from TVmaze.
+    images = _bool('KAYFABE_IMAGES', True)
     guid_tvdb = _bool('KAYFABE_GUID_TVDB', True)
 
     # --- service ---

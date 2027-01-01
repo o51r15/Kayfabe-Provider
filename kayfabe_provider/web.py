@@ -16,6 +16,11 @@ from .config import config
 
 log = logging.getLogger(__name__)
 
+# TVmaze is an API that allows 20 calls in 10 seconds; the rest are web
+# sites that get KAYFABE_REQUEST_DELAY.
+API_DELAY = 0.6
+# 411mania's robots.txt asks the crawlers it names for five to ten.
+REVIEWS_DELAY = 5
 # After this many failures in a row a site is left alone for a while.
 GIVE_UP_AFTER = 3
 REST = 600
@@ -80,6 +85,14 @@ def busy_for():
     return int(left) + 1 if left > 0 else 0
 
 
+def delay_for(url):
+    if url.startswith(config.tvmaze_base):
+        return API_DELAY
+    if url.startswith(config.reviews_411_base):
+        return max(REVIEWS_DELAY, config.request_delay)
+    return config.request_delay
+
+
 def get(url, params=None):
     """-> a requests.Response with any status under 500 except 429, or
     None when the site didn't give an answer (which is not a 'no')."""
@@ -89,7 +102,7 @@ def get(url, params=None):
             return None
         for attempt in range(config.retries):
             if host.last is not None:
-                pause = config.request_delay - (time.monotonic() - host.last)
+                pause = delay_for(url) - (time.monotonic() - host.last)
                 if pause > 0:
                     time.sleep(pause)
             resp = None

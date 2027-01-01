@@ -16,7 +16,10 @@ the order is part of the key:
 
     show-<show>                     e.g. show-smw
     season-<show>-<order>-<no>      e.g. season-smw-aired-2
-    ep-<show>-<date>-<order>        e.g. ep-smw-19930102-aired
+    ep-<show>-<episode>-<order>     e.g. ep-smw-19930102-aired
+
+An episode is known by its air date, or on shows numbered by TVmaze by its
+TVmaze id (t12345).
 """
 import datetime
 import logging
@@ -25,7 +28,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
-from . import cards, catalog, mapping, matching, sources, web
+from . import cards, catalog, mapping, matching, maze, sources, web
 from .config import config, truthy
 
 log = logging.getLogger(__name__)
@@ -37,7 +40,7 @@ ORDERS = ((AIRED, 'kayfabeAiring', 'Aired'),
 NO_KEY = (None, None, None, None)
 
 _SEASON_RE = re.compile(r'^season-([a-z0-9]+)-(aired|year)-(\d+)$')
-_EPISODE_RE = re.compile(r'^ep-([a-z0-9]+)-(\d{8})-(aired|year)$')
+_EPISODE_RE = re.compile(r'^ep-([a-z0-9]+)-(\d{8}b?|t\d+)-(aired|year)$')
 _SHOW_RE = re.compile(r'^show-([a-z0-9]+)$')
 
 
@@ -51,12 +54,12 @@ def season_key(key, season, order=AIRED):
     return 'season-%s-%s-%s' % (key, order, season)
 
 
-def episode_key(key, day, order=AIRED):
-    return 'ep-%s-%s-%s' % (key, day.replace('-', ''), order)
+def episode_key(key, episode, order=AIRED):
+    return 'ep-%s-%s-%s' % (key, episode, order)
 
 
 def parse_key(rating_key):
-    """-> (kind, show, season number or episode date, order)."""
+    """-> (kind, show, season number or episode id, order)."""
     rating_key = mapping.text_of(rating_key)
     found = _SHOW_RE.match(rating_key)
     if found:
@@ -66,9 +69,7 @@ def parse_key(rating_key):
         return 'season', found.group(1), int(found.group(3)), found.group(2)
     found = _EPISODE_RE.match(rating_key)
     if found:
-        day = found.group(2)
-        return ('episode', found.group(1),
-                '%s-%s-%s' % (day[:4], day[4:6], day[6:]), found.group(3))
+        return 'episode', found.group(1), found.group(2), found.group(3)
     return NO_KEY
 
 
@@ -107,7 +108,8 @@ def number_of(row, order):
 
 
 def in_season(key, season, order):
-    return [r for r in catalog.rows(key) if number_of(r, order) == season]
+    rows = [r for r in catalog.rows(key) if number_of(r, order) == season]
+    return sorted(rows, key=lambda r: r['in_year']) if order == YEAR else rows
 
 
 # -------------------------------------------------------------------- mapping
@@ -115,25 +117,61 @@ def in_season(key, season, order):
 def show_to_item(show, identifier):
     key = show_key(show['key'])
     rows = catalog.rows(show['key'])
+    more = catalog.details(show)
+    first = rows[0]['date'] if rows else more.get('premiered') or ''
     item = {
         'ratingKey': key,
         'key': '/library/metadata/%s' % key,
         'guid': '%s://show/%s' % (identifier, key),
         'type': 'show',
         'title': show['title'],
-        'originallyAvailableAt': rows[0]['date'],
-        'year': int(show.get('year') or rows[0]['date'][:4]),
         'Genre': [{'tag': g} for g in
                   show.get('genres') or ('Wrestling', 'Sport')],
         'Country': [{'tag': show.get('country') or
                      'United States of America'}],
         'SeasonType': season_types(),
     }
+    if first:
+        item['originallyAvailableAt'] = first
+    year = show.get('year') or first[:4]
+    if year:
+        item['year'] = int(year)
     for field in ('summary', 'studio'):
-        if show.get(field):
-            item[field] = show[field]
-    if config.guid_tvdb and show.get('tvdb'):
-        item['Guid'] = [{'id': 'tvdb://%s' % show['tvdb']}]
+        value = show.get(field) or more.get(field)
+        if value:
+            item[field] = value
+    guids = []
+    if config.guid_tvdb and (show.get('tvdb') or more.get('tvdb')):
+        guids.append('tvdb://%s' % (show.get('tvdb') or more['tvdb']))
+    if more.get('imdb'):
+        guids.append('imdb://%s' % more['imdb'])
+    if guids:
+        item['Guid'] = [{'id': g} for g in guids]
+    return with_pictures(item, show_pictures(show))
+
+
+# ------------------------------------------------------------------- pictures
+
+def show_pictures(show):
+    poster = catalog.details(show).get('poster') if config.images else None
+    return [('coverPoster', poster, show['title'])] if poster else []
+
+
+def episode_pictures(row):
+    if config.images and row.get('image'):
+        return [('snapshot', row['image'], row.get('title') or row['date'])]
+    return []
+
+
+def image_list(pictures):
+    return [{'type': kind, 'url': url, 'alt': alt}
+            for kind, url, alt in pictures]
+
+
+def with_pictures(item, pictures):
+    if pictures:
+        item['thumb'] = pictures[0][1]
+        item['Image'] = image_list(pictures)
     return item
 
 
@@ -144,7 +182,7 @@ def make_season(show, season, rows, identifier, order):
         'key': '/library/metadata/%s' % key,
         'guid': '%s://season/%s' % (identifier, key),
         'type': 'season',
-        'title': 'Season %s' % season,
+        'title': 'Season %s' % season if season else 'Specials',
         'index': season,
         'leafCount': len(rows),
         'originallyAvailableAt': rows[0]['date'],
@@ -162,16 +200,20 @@ def spoken_date(day):
     return '%s %d, %d' % (day.strftime('%B'), day.day, day.year)
 
 
-def episode_title(row, card):
+def episode_title(show, row, card):
     if config.episode_titles == 'match' and card and card['matches']:
         # Cards are listed in the order they happened, main event last.
         match = dict(card['matches'][-1], label='')
         return cards.line_for(match)
+    # A weekly show's episodes have no names of their own. TVmaze puts a
+    # number there, the town, or who won.
+    if show.get('numbers') == 'tvmaze' or show.get('titled'):
+        return row.get('title') or spoken_date(row['date'])
     return spoken_date(row['date'])
 
 
 def episode_to_item(show, row, identifier, order, card=None):
-    key = episode_key(show['key'], row['date'], order)
+    key = episode_key(show['key'], row['id'], order)
     season = number_of(row, order)
     parent = season_key(show['key'], season, order)
     grand = show_key(show['key'])
@@ -180,8 +222,8 @@ def episode_to_item(show, row, identifier, order, card=None):
         'key': '/library/metadata/%s' % key,
         'guid': '%s://episode/%s' % (identifier, key),
         'type': 'episode',
-        'title': episode_title(row, card),
-        'index': row['number'],
+        'title': episode_title(show, row, card),
+        'index': row['in_year'] if order == YEAR else row['number'],
         'originallyAvailableAt': row['date'],
         'year': int(row['date'][:4]),
         'parentRatingKey': parent,
@@ -195,14 +237,15 @@ def episode_to_item(show, row, identifier, order, card=None):
         'grandparentTitle': show['title'],
         'grandparentType': 'show',
     }
-    summary = cards.summary(card, config.spoilers)
+    # What was on the card first; TVmaze's summary where nobody has one.
+    summary = cards.summary(card, config.spoilers) or row.get('summary')
     if summary:
         item['summary'] = summary
     if config.include_cast and card:
         people = cards.cast(card, config.max_cast)
         if people:
             item['Role'] = people
-    return item
+    return with_pictures(item, episode_pictures(row))
 
 
 # ------------------------------------------------------------------- plumbing
@@ -257,7 +300,7 @@ def make_provider(name, identifier, title):
 
     def unavailable():
         resp = jsonify({'error': 'upstream unavailable',
-                        'detail': 'a recap site did not answer; '
+                        'detail': 'a site did not answer; '
                                   'try again'})
         busy = web.busy_for()
         if busy:
@@ -271,7 +314,7 @@ def make_provider(name, identifier, title):
         return AIRED if asked is None else from_plex_order(asked)
 
     def cards_for(show, rows):
-        """-> (episode date -> card, failed). Rows of one or more seasons;
+        """-> (episode id -> card, failed). Rows of one or more seasons;
         failed only when a site was down and nothing is known at all, so
         Plex is told to try again rather than given bare episodes that
         would wipe the summaries it has."""
@@ -293,6 +336,10 @@ def make_provider(name, identifier, title):
                                    in_season(show['key'], no, order),
                                    identifier, order))
         return out
+
+    @bp.errorhandler(maze.Unavailable)
+    def no_maze(err):
+        return unavailable()
 
     @bp.before_request
     def log_request():
@@ -322,22 +369,33 @@ def make_provider(name, identifier, title):
 
     # ------------------------------------------------------------- matching
 
+    def by_outside_id(kind, value):
+        field = {'thetvdb': 'tvdb', 'tvmaze': 'tvmaze'}.get(kind)
+        for show in catalog.shows().values():
+            if field and mapping.text_of(show.get(field)) == value:
+                return show
+        row = maze.show(value) if kind == 'tvmaze' else \
+            maze.lookup(kind, value)
+        return catalog.from_maze(row) if row and maze.is_wrestling(row) \
+            else None
+
     def show_from_ids(hints, check):
-        """A show from our own guid or a TheTVDB id, else None. With
-        `check`, an id out of a guid has to agree with the item's title:
-        ids left behind by a wrong match brought it straight back
-        otherwise (TheTVDB-Provider)."""
+        """A show from our own guid, or from a TheTVDB, IMDb or TVmaze id,
+        else None. With `check`, an id out of a guid has to agree with the
+        item's title: ids left behind by a wrong match brought it straight
+        back otherwise (TheTVDB-Provider)."""
         found = []
         for value in mapping.guid_values(hints):
             if value.startswith(identifier + '://'):
                 kind, key, _, _ = parse_key(value.rsplit('/', 1)[-1])
-                if kind and catalog.show(key):
-                    found.append((catalog.show(key), True))
-        if config.match_by_id_hint:
-            for tvdb, from_guid in mapping.tvdb_ids(hints):
-                for show in catalog.shows().values():
-                    if mapping.text_of(show.get('tvdb')) == tvdb:
-                        found.append((show, from_guid))
+                show = catalog.show(key) if kind else None
+                if show:
+                    found.append((show, True))
+        if config.match_by_id_hint and not found:
+            for kind, value, from_guid in mapping.outside_ids(hints):
+                show = by_outside_id(kind, value)
+                if show:
+                    found.append((show, from_guid))
         for show, from_guid in found:
             raw = mapping.clean_title(mapping.hint(hints,
                                                    mapping.TITLE_KEYS))
@@ -362,6 +420,12 @@ def make_provider(name, identifier, title):
         for show, score in found[:config.max_results]:
             item = show_to_item(show, identifier)
             item['score'] = score
+            # Plex asks for these on a show match as well, and a show
+            # without seasons looks like one that hasn't got any.
+            if truthy(hints.get('includeChildren')) or wants_children():
+                order = choose(hints)
+                item['Children'] = children_block(
+                    season_items(show, order) if order else [])
             out.append(item)
         return out
 
@@ -409,7 +473,7 @@ def make_provider(name, identifier, title):
                 return unavailable()
             item['Children'] = children_block(
                 [episode_to_item(show, r, identifier, order,
-                                 found.get(r['date'])) for r in rows])
+                                 found.get(r['id'])) for r in rows])
         return box([item])
 
     def match_episode(hints):
@@ -435,18 +499,19 @@ def make_provider(name, identifier, title):
         row = catalog.slot(show['key'], day) if show and day else None
         if not row:
             return box([])
-        return one_episode(show['key'], row['date'], AIRED, score=100)
+        return one_episode(show['key'], row['id'], AIRED, score=100)
 
-    def one_episode(key, day, order, score=None):
+    def one_episode(key, episode, order, score=None):
         show = catalog.show(key)
-        row = next((r for r in catalog.rows(key) if r['date'] == day), None)
+        row = next((r for r in catalog.rows(key) if r['id'] == episode),
+                   None)
         if not show or not row:
             return not_found()
         found, failed = cards_for(show, [row])
         if failed:
             return unavailable()
         item = episode_to_item(show, row, identifier, order,
-                               found.get(day))
+                               found.get(episode))
         if score:
             item['score'] = score
         return box([item])
@@ -500,7 +565,7 @@ def make_provider(name, identifier, title):
                     return unavailable()
                 item['Children'] = children_block(
                     [episode_to_item(show, r, identifier, order,
-                                     found.get(r['date'])) for r in rows])
+                                     found.get(r['id'])) for r in rows])
             return box([item])
         return one_episode(key, what, order)
 
@@ -529,7 +594,7 @@ def make_provider(name, identifier, title):
         if failed:
             return unavailable()
         return box([episode_to_item(show, r, identifier, order,
-                                    found.get(r['date'])) for r in page],
+                                    found.get(r['id'])) for r in page],
                    offset=start, total=len(rows))
 
     @bp.route('/library/metadata/<rating_key>/grandchildren',
@@ -552,14 +617,23 @@ def make_provider(name, identifier, title):
 
     @bp.route('/library/metadata/<rating_key>/images', methods=['GET'])
     def images(rating_key):
-        """None: the recap sites' pictures aren't theirs to give away.
-        Plex asks for this on every show and retries a 404 eight times, so
-        it is an empty list."""
-        if parse_key(rating_key)[0] is None:
+        """TVmaze's, where it has one; the recap sites' pictures aren't
+        theirs to give away. Plex asks for this on every show and retries a
+        404 eight times, so none is an empty list."""
+        kind, key, what, _ = parse_key(rating_key)
+        show = catalog.show(key) if kind else None
+        if not show:
             return not_found()
+        pictures = []
+        if kind == 'show':
+            pictures = show_pictures(show)
+        elif kind == 'episode':
+            pictures = [p for r in catalog.rows(key) if r['id'] == what
+                        for p in episode_pictures(r)]
         return jsonify({'MediaContainer': {
-            'identifier': identifier, 'size': 0, 'totalSize': 0,
-            'offset': 0, 'Image': []}})
+            'identifier': identifier, 'size': len(pictures),
+            'totalSize': len(pictures), 'offset': 0,
+            'Image': image_list(pictures)}})
 
     @bp.route('/selftest', methods=['GET'])
     def selftest_route():

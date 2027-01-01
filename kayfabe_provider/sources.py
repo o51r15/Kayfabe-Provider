@@ -4,8 +4,10 @@
   public API open. A search of post titles lists every recap of a show,
   100 at a time, and the recaps themselves come 20 to a request, so a
   season costs three or four requests rather than fifty.
-* 411mania's API answers nothing, so its Mid-South Wrestling reviews are
-  read page by page. Their addresses follow the air date.
+* 411mania has most weeks of everything since 2020, and a good deal from
+  before 1990. Its API answers nothing, but its sitemap lists every review
+  with the date in the address. Reviews are read one by one, and only for
+  weeks Wrestling Recaps doesn't have.
 
 Seasons are read in the background. A Plex request waits for its season up
 to KAYFABE_WAIT seconds, then answers with what there is; the reading
@@ -33,7 +35,9 @@ MAX_PAGES = 30
 _cache = Cache(max_entries=config.cache_max_entries,
                store=cache_store.shared(config), namespace='kayfabe')
 
-DATE_RE = re.compile(r'^[\s:\u2013-]*(\d{1,2})/(\d{1,2})/(\d{4})\b')
+# After the name: the date, or "#31" or "XXXIII" and the date.
+DATE_RE = re.compile(r'^[\s:\u2013-]*(?:(?:#\d+|[IVXL]+)\s+)?'
+                     r'(\d{1,2})/(\d{1,2})/(\d{4})\b')
 
 
 def cache_stats():
@@ -119,7 +123,7 @@ def _recap_slugs(show):
         for day, slug in found:
             row = catalog.slot(show['key'], day)
             if row:
-                out.setdefault(row['date'], []).append(slug)
+                out.setdefault(row['id'], []).append(slug)
     return out
 
 
@@ -148,39 +152,137 @@ def _fetch_recaps(slugs):
 
 # ----------------------------------------------------------------- 411mania
 
-def review_url(show, day):
-    span = show.get('reviews411')
-    if not span or not span['from'] <= day <= span['to']:
+# The sitemap lists posts newest first, 5,000 to a file. Its index says
+# which files there are.
+SITEMAP_RE = re.compile(
+    r'<loc>\s*(https?://[^<\s]+/sitemap-posts-[^<\s]*wrestling-(\d+)\.xml)')
+SLUG_RE = re.compile(r'/wrestling/([a-z0-9-]+)/?\s*</loc>')
+SLUG_DATE_RE = re.compile(r'(?<![\d])(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})(?!\d)')
+# What was written about the show itself, best first.
+KINDS = ('review', 'results', 'report', 'recap', 'coverage')
+# ...and what has one of those words but isn't: previews, ratings, and
+# what was filmed on other nights.
+NOT_A_REVIEW_RE = re.compile(
+    r'lineup|rating|viewership|preview|predict|notes|spoiler|reaction|'
+    r'attendance|dark-match|live-event|live-results|house-show|supershow|'
+    r'producers|backstage|taping|betting|talk-report')
+REVIEWS_PER_NIGHT = 3
+
+
+def dated_slug(slug):
+    """"halls-wwe-raw-review-1-12-26" -> ('2026-01-12', 'halls-wwe-raw-
+    review-#'), or None."""
+    found = list(SLUG_DATE_RE.finditer(slug))
+    if not found:
         return None
-    year, month, date = day.split('-')
-    return '%s/wrestling/%s-%d-%d-%s-review/' % (
-        config.reviews_411_base, span['slug'], int(month), int(date), year)
+    month, day, year = (int(g) for g in found[-1].groups())
+    if year < 100:
+        year += 1900 if year >= 50 else 2000
+    try:
+        when = datetime.date(year, month, day).isoformat()
+    except ValueError:
+        return None
+    return when, slug[:found[-1].start()] + '#' + slug[found[-1].end():]
 
 
-def _fetch_review(show, day):
-    """-> False when the site failed; a missing review is remembered."""
-    url = review_url(show, day)
-    key = ('411', show['key'], day)
-    if not url or _cache.get(key, config.card_ttl) is not MISSING:
-        return True
-    resp = web.get(url)
+def reviews():
+    """[slug, ...] of every dated review 411mania has, or None if unknown.
+
+    The first time reads the whole sitemap, some thirty files. After that
+    it starts at the newest and stops at the first with nothing new in it.
+    """
+    key, kept = ('411-index',), ('411-index-kept',)
+    found = _cache.get(key, config.reviews_ttl)
+    if found not in (MISSING, NEGATIVE):
+        return found
+    with _cache.key_lock(key):
+        found = _cache.get(key, config.reviews_ttl)
+        if found not in (MISSING, NEGATIVE):
+            return found
+        old = _cache.get(kept, config.card_ttl)
+        old = [] if old in (MISSING, NEGATIVE) else old
+        have, new = set(old), []
+        pages = web.get(config.reviews_411_base + '/sitemap_index.xml')
+        if pages is None or pages.status_code != 200:
+            return old or None
+        for _, url in sorted((int(no), url) for url, no in
+                             SITEMAP_RE.findall(pages.text)):
+            resp = web.get(url)
+            if resp is None or resp.status_code != 200:
+                log.warning('411mania: cannot read %s', url)
+                return old or None
+            fresh = [s for s in SLUG_RE.findall(resp.text) if s not in have and
+                     any(k in s for k in KINDS) and
+                     not NOT_A_REVIEW_RE.search(s) and dated_slug(s)]
+            have.update(fresh)
+            new += fresh
+            if old and not fresh:
+                break
+        out = new + old
+        if not out:
+            # A sitemap with no reviews in it has been moved or changed.
+            log.warning('411mania: no reviews found in its sitemap')
+            return None
+        _cache.put(key, out)
+        _cache.put(kept, out)
+        log.info('411mania has %d dated reviews, %d of them new', len(out),
+                 len(new))
+        return out
+
+
+_by_show = {}
+
+
+def _reviews_of(show, listed):
+    """episode id -> [slug], best first."""
+    names = show['reviews411']
+    rows = catalog.rows(show['key'])
+    have = _by_show.get(show['key'])
+    if have and have[0] is listed and have[1] is rows:
+        return have[2]
+    named = re.compile(r'(?:^|-)(?:%s)-(?:tv-|full-|ep(?:isode)?-\d+-)?'
+                       r'(?:(?:%s)\b|#)' % ('|'.join(names), '|'.join(KINDS)))
+    out = {}
+    for slug in listed:
+        when = dated_slug(slug)
+        if when and named.search(when[1]):
+            row = catalog.slot(show['key'], when[0])
+            if row:
+                out.setdefault(row['id'], []).append(slug)
+    for slugs in out.values():
+        slugs.sort(key=lambda s: next(n for n, k in enumerate(KINDS)
+                                      if k in s))
+        del slugs[REVIEWS_PER_NIGHT:]
+    _by_show[show['key']] = (listed, rows, out)
+    return out
+
+
+def _fetch_review(slug):
+    """-> the card, None when there isn't one, or False when the site
+    failed."""
+    key = ('411', slug)
+    have = _cache.get(key, config.card_ttl)
+    if have is NEGATIVE:
+        return None
+    if have is not MISSING:
+        return have
+    resp = web.get('%s/wrestling/%s/' % (config.reviews_411_base, slug))
     if resp is None:
         return False
-    # A review that isn't there redirects somewhere else.
-    if resp.status_code != 200 or \
-            show['reviews411']['slug'] not in (resp.url or ''):
+    # A review that isn't there any more redirects somewhere else.
+    if resp.status_code != 200 or slug not in (resp.url or ''):
         if resp.status_code in (200, 404, 410):
             _cache.put(key, NEGATIVE)
-            return True
+            return None
         return False
     card = cards.from_411(resp.text)
     if card is None:
-        log.warning('411mania: no review text at %s', url)
+        log.warning('411mania: no review text in %s', slug)
         _cache.put(key, NEGATIVE)
-        return True
+        return None
     card['source'] = '411mania'
     _cache.put(key, card)
-    return True
+    return card
 
 
 # ------------------------------------------------------------------ seasons
@@ -191,52 +293,69 @@ def _best(found):
     return max(found, key=lambda c: len(c['matches'])) if found else None
 
 
+def _aired(row):
+    """Long enough ago that what's written about it is finished: live
+    coverage is put up while the show is still on."""
+    return row['date'] <= (datetime.datetime.now(datetime.timezone.utc).date()
+                           - datetime.timedelta(days=2)).isoformat()
+
+
 def _read_season(key, season):
     """Fetch everything for one season. -> True when nothing failed."""
     show = catalog.show(key)
-    days = [r['date'] for r in catalog.rows(key) if r['season'] == season]
+    rows = [r for r in catalog.rows(key)
+            if r['season'] == season and _aired(r)]
     ok = True
-    if config.recaps and show.get('recaps'):
+    if config.recaps and show.get('recaps') and rows:
         slugs = _recap_slugs(show)
-        if slugs is None:
-            ok = False
-        else:
-            ok = _fetch_recaps([s for d in days for s in slugs.get(d, [])])
-    if config.reviews_411 and show.get('reviews411'):
-        for day in days:
-            if not _fetch_review(show, day):
-                ok = False
-                break
+        ok = slugs is not None and _fetch_recaps(
+            [s for r in rows for s in slugs.get(r['id'], [])])
+    if config.reviews_411 and show.get('reviews411') and rows:
+        listed = reviews()
+        if listed is None:
+            return False
+        found = _reviews_of(show, listed)
+        have = season_cards(key, season)
+        # Newest first: the one somebody is waiting for.
+        for row in reversed(rows):
+            if (have.get(row['id']) or {}).get('matches'):
+                continue
+            for slug in found.get(row['id'], []):
+                card = _fetch_review(slug)
+                if card is False:
+                    return False
+                if card and card['matches']:
+                    break
     return ok
 
 
 def season_cards(key, season):
-    """episode date -> card, from the cache only."""
+    """episode id -> card, from the cache only."""
     show = catalog.show(key)
-    slugs = {}
+    slugs, found = {}, {}
     if config.recaps:
         for prefix in show.get('recaps') or []:
-            found = _cache.get(('index', prefix), config.index_ttl)
-            if found in (MISSING, NEGATIVE):
-                found = _cache.get(('index-kept', prefix), config.card_ttl)
-            for day, slug in found if found not in (MISSING, NEGATIVE) \
-                    else []:
+            listed = _cache.get(('index', prefix), config.index_ttl)
+            if listed in (MISSING, NEGATIVE):
+                listed = _cache.get(('index-kept', prefix), config.card_ttl)
+            if listed in (MISSING, NEGATIVE):
+                continue
+            for day, slug in listed:
                 row = catalog.slot(key, day)
                 if row and row['season'] == season:
-                    slugs.setdefault(row['date'], []).append(slug)
-    out = {}
+                    slugs.setdefault(row['id'], []).append(('recap', slug))
+    listed = _cache.get(('411-index-kept',), config.card_ttl)
+    if config.reviews_411 and show.get('reviews411') and \
+            listed not in (MISSING, NEGATIVE):
+        for row, names in _reviews_of(show, listed).items():
+            slugs.setdefault(row, []).extend(('411', n) for n in names)
     for row in catalog.rows(key):
-        if row['season'] != season:
-            continue
-        day = row['date']
-        found = [_cache.get(('recap', s), config.card_ttl)
-                 for s in slugs.get(day, [])]
-        if config.reviews_411 and review_url(show, day):
-            found.append(_cache.get(('411', key, day), config.card_ttl))
-        card = _best(found)
-        if card:
-            out[day] = card
-    return out
+        if row['season'] == season:
+            card = _best(_cache.get(k, config.card_ttl)
+                         for k in slugs.get(row['id'], []))
+            if card:
+                found[row['id']] = card
+    return found
 
 
 class Reader(object):
@@ -295,7 +414,7 @@ reader = Reader()
 
 
 def read(key, season, wait=None):
-    """-> (episode date -> card, state).
+    """-> (episode id -> card, state).
 
     state is 'ok', 'reading' (not finished within the wait; carrying on in
     the background) or 'failed' (a site didn't answer).
@@ -308,3 +427,11 @@ def read(key, season, wait=None):
                  'still being read; the next refresh has the rest'
                  if state == 'reading' else 'a site did not answer')
     return season_cards(key, season), state
+
+
+def warm():
+    """Read 411mania's list ahead of time, so the first season asked for
+    doesn't wait for thirty pages of sitemap."""
+    if config.reviews_411:
+        threading.Thread(target=reviews, name='411-index',
+                         daemon=True).start()

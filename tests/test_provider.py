@@ -19,7 +19,7 @@ os.environ.pop('KAYFABE_CACHE_FILE', None)
 os.environ.setdefault('KAYFABE_LOG_LEVEL', 'CRITICAL')
 
 from kayfabe_provider import (app, cards, catalog, mapping,  # noqa: E402
-                                matching, series, sources, web)
+                                matching, maze, series, sources, web)
 from kayfabe_provider.config import config  # noqa: E402
 
 IDENT = config.identifier
@@ -58,6 +58,41 @@ Carl Cole)<br />
 <!-- Legacy HTML --></html>""".replace('BOB BAKER (with\n', 'BOB BAKER (with ')
 
 
+# The weekly reviews: a dozen writers, a handful of layouts.
+WEEKLY = """<html><div class="content"><p>Monday Night Raw</p>
+<p>Date: January 4, 2026</p><p>Location: Big Hall, Springfield, Ohio</p>
+<p>Commentators: Amy Ace, Bo Bell</p>
+<p>Video on Ann Able vs. Bob Baker.</p>
+<p>We get Dan Dent vs. Ed East next week and it should be good.</p>
+<p>Ann Able/Bob Baker vs. Carl Cole/Dan Dent</p><p>They go at it and the
+fans like it a lot. This is Ann vs. Carl for a bit.</p>
+<p>Raw Women's Title: Zoe Zed(c) vs. Eve East</p><p>Zed is defending.</p>
+<p>Results</p><p>Carl Cole/Dan Dent b. Ann Able/Bob Baker - Slam</p>
+<p>Zoe Zed b. Eve East - Rollup</p><!-- Legacy HTML --></html>"""
+LIVE = """<html><div class="content"><p>Hey kids!</p>
+<p>Match 1: Ann Able (3-1) vs Bob Baker (w/ Carl Cole): They lock up and
+Ann was quick.</p><p>Winner: Bob Baker via pinfall at 5:31</p>
+<p>Match #2 \u2013 Trios Match: Dan Dent, Ed East, and Fay Fox vs. The
+Eagles</p><p>OFFICIAL RESULT: The Eagles won</p>
+<!-- Legacy HTML --></html>"""
+
+
+def maze_show(number, name, summary='', **more):
+    return dict({
+        'id': number, 'name': name, 'premiered': '2020-01-06',
+        'summary': '<p>%s</p>' % summary, 'genres': ['Sports'],
+        'network': {'name': 'Channel 9'}, 'url': 'https://x/%d' % number,
+        'image': {'original': 'https://img/%d.jpg' % number},
+        'externals': {'thetvdb': number + 5000, 'imdb': 'tt%07d' % number}},
+        **more)
+
+
+def maze_episode(number, season, no, day, name='', summary='', image=None):
+    return {'id': number, 'season': season, 'number': no, 'airdate': day,
+            'name': name, 'summary': summary and '<p>%s</p>' % summary,
+            'image': image and {'original': image}}
+
+
 class Reply(object):
     def __init__(self, body=None, status=200, headers=None, url=''):
         self.body, self.status_code = body, status
@@ -80,18 +115,49 @@ class Sites(object):
                        ('SMW TV Special 1/16/1993', 'smw-x')],
             'CWA TV': [('CWA TV 1/2/1988', 'cwa-1')]}
         self.posts = {'smw-1': NUMBERED, 'smw-2': TOLD, 'cwa-1': HEADED}
-        self.reviews = {'1-7-1984': REVIEW}
+        self.reviews = {
+            'mid-south-wrestling-1-7-1984-review': REVIEW,
+            'joes-wwe-raw-review-1-5-26': WEEKLY,
+            'join-us-live-wwe-raw-coverage-1-12-26': LIVE,
+            'wwe-raw-lineup-results-so-far-1-19-26': LIVE,
+            'joes-wwe-raw-talk-review-1-19-26': LIVE}
+        self.maze = {
+            802: maze_show(802, 'WWE Monday Night RAW', 'The flagship.'),
+            90: maze_show(90, 'Ring Kings', 'Pro wrestling from Ohio.'),
+            91: maze_show(91, 'Firefly', 'A ship in space.')}
+        self.episodes = {
+            802: [maze_episode(1, 1, 1, '1993-01-11', 'Episode 1 (X)'),
+                  maze_episode(2, 1, 2, '1993-01-18'),
+                  maze_episode(3, 34, 1, '2026-01-05', 'Somebody wins',
+                               'TVmaze on one.', 'https://img/e3.jpg'),
+                  maze_episode(4, 34, 2, '2026-01-12', '', 'And on two.'),
+                  maze_episode(5, 34, 3, '2026-01-19', '', 'And on three.'),
+                  maze_episode(6, 34, None, '2026-01-20', 'A special')],
+            90: [maze_episode(11, 1, 1, '2020-01-06', 'The Crown',
+                              'They meet.', 'https://img/e11.jpg'),
+                 maze_episode(12, 2, 1, '2020-09-07', 'The Return'),
+                 maze_episode(13, 1, None, '2020-05-05', 'Backstage')]}
         self.down, self.delay, self.calls = set(), 0, []
 
     def get(self, url, params=None):
         self.calls.append((url, params))
         if self.delay:
             time.sleep(self.delay)
+        if 'tvmaze' in url:
+            return self.tvmaze(url, params)
         if '411mania' in url:
             if '411' in self.down:
                 return None
-            for day, text in self.reviews.items():
-                if '-%s-review' % day in url:
+            if url.endswith('sitemap_index.xml'):
+                return Reply(''.join(
+                    '<loc>https://411mania.com/sitemap-posts-x_wrestling-%d'
+                    '.xml</loc>' % n for n in (2, 1)))
+            if 'sitemap' in url:
+                return Reply(''.join(
+                    '<loc>https://411mania.com/wrestling/%s/</loc>' % slug
+                    for slug in self.reviews) if '-1.' in url else '')
+            for slug, text in self.reviews.items():
+                if '/wrestling/%s/' % slug in url:
                     return Reply(text, url=url)
             return Reply('<html>front page</html>',
                          url='https://411mania.com/wrestling/')
@@ -105,10 +171,31 @@ class Sites(object):
         return Reply([{'slug': s, 'title': {'rendered': t}} for t, s in rows],
                      headers={'X-WP-TotalPages': '1'})
 
+    def tvmaze(self, url, params):
+        if 'tvmaze' in self.down:
+            return None
+        path = url.split('tvmaze.com', 1)[1].strip('/').split('/')
+        if path[0] == 'search':
+            word = params['q'].casefold()
+            return Reply([{'show': s} for s in self.maze.values()
+                          if word in s['name'].casefold()])
+        if path[0] == 'lookup':
+            for row in self.maze.values():
+                for kind, value in params.items():
+                    if str(row['externals'][kind]) == str(value):
+                        return Reply(row)
+            return Reply(None, 404)
+        number = int(path[1])
+        if number not in self.maze:
+            return Reply(None, 404)
+        return Reply(self.episodes.get(number, []) if len(path) > 2
+                     else self.maze[number])
+
 
 class Base(unittest.TestCase):
     def setUp(self):
         sources._cache.clear()
+        maze.clear()
         catalog.reload()
         web.reset()
         self.sites = Sites()
@@ -150,6 +237,17 @@ class CardTest(unittest.TestCase):
         self.assertEqual('SMW Tag Team Champions Fred Frost & Gus Grey',
                          card['matches'][2]['sides'][1])
 
+    def test_what_it_was_for(self):
+        for line in ('Ann Able (c) vs. Bob Baker for WWF Tag Titles',
+                     'Ann Able (c) for the WWF Tag Titles vs. Bob Baker',
+                     '[champion] Ann Able vs. Bob Baker \u2013 WWF Tag '
+                     'Titles'):
+            self.assertEqual(
+                {'sides': ['Ann Able', 'Bob Baker'], 'won': None,
+                 'label': 'WWF Tag Titles'}, cards.from_versus(line, True))
+        self.assertEqual(['Ann Able', 'Waiting for Dawn'], cards.from_versus(
+            'Ann Able vs. Waiting for Dawn', True)['sides'])
+
     def test_capitals(self):
         card = cards.from_recap(HEADED)
         self.assertEqual([['Zed Zimmer', 'Ann Able'],
@@ -177,6 +275,22 @@ class CardTest(unittest.TestCase):
                               '</div><div>ANN ABLE vs. THE FOOTER</div>')
         self.assertEqual(2, len(cards.from_411(page)['matches']))
 
+    def test_weekly_review(self):
+        card = cards.from_411(WEEKLY)
+        self.assertEqual('Big Hall, Springfield, Ohio', card['location'])
+        self.assertEqual([['Carl Cole & Dan Dent', 'Ann Able & Bob Baker'],
+                          ['Zoe Zed', 'Eve East']],
+                         [m['sides'] for m in card['matches']])
+        self.assertEqual([0, 0], [m['won'] for m in card['matches']])
+        self.assertEqual("Raw Women's Title", card['matches'][1]['label'])
+
+    def test_live_report(self):
+        card = cards.from_411(LIVE)
+        self.assertEqual([['Bob Baker', 'Ann Able'],
+                          ['The Eagles', 'Dan Dent, Ed East, & Fay Fox']],
+                         [m['sides'] for m in card['matches']])
+        self.assertNotIn('won', cards.summary(card))
+
     def test_page_without_a_review(self):
         self.assertIsNone(cards.from_411('<html>nothing</html>'))
         self.assertIsNone(cards.from_411(None))
@@ -195,10 +309,12 @@ class CardTest(unittest.TestCase):
 
     def test_nothing_but_facts(self):
         """No sentence of a recap may reach the card."""
-        for markup in (NUMBERED, HEADED, TOLD):
-            kept = json.dumps(cards.from_recap(markup))
+        for markup in (NUMBERED, HEADED, TOLD, WEEKLY, LIVE):
+            read = cards.from_411 if '<html>' in markup else cards.from_recap
+            kept = json.dumps(read(markup))
             for prose in ('after a slam', 'who can say', 'running about',
-                          'all odds', 'coming week'):
+                          'all odds', 'coming week', 'like it', 'lock up',
+                          'defending'):
                 self.assertNotIn(prose, kept)
 
     def test_cast(self):
@@ -258,11 +374,17 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNone(self.at('smw', 'rubbish'))
 
     def test_every_show_is_sound(self):
-        ids = [s.get('tvdb') for s in catalog.shows().values()]
-        self.assertEqual(len(ids), len(set(ids)))
+        for field in ('tvdb', 'tvmaze'):
+            ids = [s[field] for s in catalog.shows().values()
+                   if s.get(field)]
+            self.assertEqual(len(ids), len(set(ids)), field)
+        names = [n for s in catalog.shows().values()
+                 for n in matching.names(s)]
+        self.assertEqual(sorted(set(names)), sorted(names))
         for show in catalog.shows().values():
             self.assertIsNone(catalog.check(show), show['key'])
-            self.assertTrue(show.get('summary'), show['key'])
+            self.assertTrue(show.get('summary') or show.get('tvmaze'),
+                            show['key'])
 
     def test_own_shows_file(self):
         good = {'key': 'mine', 'title': 'My Show',
@@ -283,7 +405,7 @@ class MatchTest(Base):
                                       'Wrestling', year=1992))
         self.assertEqual('show-smw', found[0]['ratingKey'])
         self.assertEqual(100, found[0]['score'])
-        self.assertEqual([{'id': 'tvdb://379299'}], found[0]['Guid'])
+        self.assertIn({'id': 'tvdb://379299'}, found[0]['Guid'])
 
     def test_other_names(self):
         for title, key in (('Smoky Mountain Wrestling (1992)', 'show-smw'),
@@ -305,7 +427,7 @@ class MatchTest(Base):
         self.assertEqual([], self.items(self.match(
             type=2, title='WWF Superstars', year=2009)))
         self.assertEqual([], self.items(self.match(
-            type=2, title='Memphis Wrestling')))
+            type=2, title='Southeastern Wrestling')))
         manual = self.items(self.match(type=2, title='WWF Superstars',
                                        year=2009, manual=1))
         self.assertEqual(60, manual[0]['score'])
@@ -447,11 +569,145 @@ class MetadataTest(Base):
             self.get('ep-midsouth-19840114-aired'))[0])
 
 
+class MazeTest(Base):
+    def get(self, path):
+        return self.items(self.client.get(LIBRARY + '/' + path))
+
+    def test_raw(self):
+        """As Plex asks, its folder and all."""
+        found = self.items(self.match(
+            type=2, title='WWE Raw', includeChildren=1,
+            episodeOrder='tmdbAiring',
+            filename='WWE Raw\\Season 34\\WWE.Raw.2026-01-05.mkv'))[0]
+        self.assertEqual(('show-raw', 100, 'https://img/802.jpg'),
+                         (found['ratingKey'], found['score'],
+                          found['thumb']))
+        self.assertEqual([1, 34], [s['index'] for s in
+                                   found['Children']['Metadata']])
+        self.assertIn({'id': 'imdb://tt0000802'}, found['Guid'])
+
+    def test_card_first_then_tvmaze(self):
+        season = self.items(self.match(
+            type=3, index=34, includeChildren=1, parentTitle='WWE Raw'))[0]
+        one, two, three = season['Children']['Metadata']
+        self.assertIn('From Big Hall, Springfield, Ohio.', one['summary'])
+        self.assertEqual(('January 5, 2026', 'https://img/e3.jpg'),
+                         (one['title'], one['thumb']))
+        self.assertIn('Ann Able vs. Bob Baker', two['summary'])
+        # A lineup and a talk show aren't reviews.
+        self.assertEqual('And on three.', three['summary'])
+
+    def test_sitemap_read_to_what_is_known(self):
+        sources.reviews()
+        self.assertEqual(3, len(self.sites.calls))
+        self.setting('reviews_ttl', -1)
+        self.sites.reviews['joes-wwe-raw-review-1-26-26'] = WEEKLY
+        self.assertIn('joes-wwe-raw-review-1-26-26', sources.reviews())
+        # The index, the page with the new one, and one with nothing new.
+        self.assertEqual(6, len(self.sites.calls))
+        self.sites.down = {'411'}
+        self.assertEqual(5, len(sources.reviews()))
+
+    def test_dated_slugs(self):
+        for slug, want in (('a-raw-review-1-12-26', '2026-01-12'),
+                           ('nitro-10-28-96', '1996-10-28'),
+                           ('ep-5-review-1-02-2021', '2021-01-02'),
+                           ('wrestlemania-42', None),
+                           ('raw-13-13-26', None)):
+            found = sources.dated_slug(slug)
+            self.assertEqual(want, found and found[0])
+
+    def test_live_report_has_to_be_finished(self):
+        import datetime
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        for days, want in ((0, False), (1, False), (3, True)):
+            day = (today - datetime.timedelta(days=days)).isoformat()
+            self.assertEqual(want, sources._aired({'date': day}))
+
+    def test_a_show_that_is_not_listed(self):
+        found = self.items(self.match(type=2, title='Ring Kings',
+                                      includeChildren=1))[0]
+        self.assertEqual(('show-m90', 'Channel 9'),
+                         (found['ratingKey'], found['studio']))
+        self.assertEqual(['Specials', 'Season 1', 'Season 2'],
+                         [s['title'] for s in found['Children']['Metadata']])
+        episode = self.get('season-m90-aired-1/children')[0]
+        self.assertEqual(('ep-m90-t11-aired', 'The Crown', 'They meet.'),
+                         (episode['ratingKey'], episode['title'],
+                          episode['summary']))
+        self.assertEqual(episode, self.get('ep-m90-t11-aired')[0])
+        # By year the same episodes count through the year.
+        self.assertEqual([1, 2, 3], [e['index'] for e in self.get(
+            'season-m90-year-2020/children')])
+
+    def test_only_wrestling(self):
+        self.assertEqual([], self.items(self.match(type=2, title='Firefly',
+                                                   manual=1)))
+        self.assertEqual([], self.items(self.match(type=2,
+                                                   guid='tvdb://5091')))
+        self.assertEqual(404, self.client.get(
+            LIBRARY + '/show-m91').status_code)
+
+    def test_ids_from_elsewhere(self):
+        for guid in ('imdb://tt0000090', 'tvdb://5090', 'tvmaze://90'):
+            self.assertEqual('show-m90', self.items(self.match(
+                type=2, title='Ring Kings', guid=guid))[0]['ratingKey'])
+
+    def test_pictures(self):
+        def images(key):
+            return self.client.get(LIBRARY + '/%s/images' % key).get_json()[
+                'MediaContainer']['Image']
+        self.assertEqual([('coverPoster', 'https://img/90.jpg')],
+                         [(i['type'], i['url']) for i in
+                          images('show-m90')])
+        self.assertEqual('snapshot', images('ep-m90-t11-aired')[0]['type'])
+        self.assertEqual([], images('season-m90-aired-1'))
+        self.setting('images', False)
+        self.assertEqual([], images('show-m90'))
+        self.assertNotIn('thumb', self.get('show-m90')[0])
+
+    def test_tvmaze_down(self):
+        self.sites.down = {'tvmaze'}
+        for hints in ({'title': 'WWE Raw'}, {'title': 'Ring Kings'}):
+            resp = self.match(type=2, includeChildren=1, **hints)
+            self.assertEqual(503, resp.status_code, hints)
+        # A show whose dates are ours doesn't need it.
+        self.assertEqual('show-smw', self.items(self.match(
+            type=2, title='Smoky Mountain Wrestling'))[0]['ratingKey'])
+
+    def test_tvmaze_down_later(self):
+        self.get('show-raw/children')
+        self.sites.down = {'tvmaze'}
+        self.setting('show_ttl', -1)
+        self.setting('episodes_ttl', -1)
+        self.assertEqual(2, len(self.get('show-raw/children')))
+
+    def test_without_tvmaze(self):
+        self.setting('tvmaze', False)
+        catalog.reload()
+        self.assertEqual([], self.items(self.match(type=2, title='WWE Raw')))
+        self.assertEqual('show-smw', self.get('show-smw')[0]['ratingKey'])
+
+    def test_dates_put_right(self):
+        show = {'key': 'mine', 'title': 'Mine', 'tvmaze': 90,
+                'moved': {'2020-01-06': '2020-01-08'},
+                'extra': ['2020-02-01'], 'twice': ['2020-02-01'],
+                'off': ['2020-09-07']}
+        self.assertIsNone(catalog.check(show))
+        with mock.patch.dict(catalog.shows(), mine=show):
+            rows = catalog.rows('mine')
+        self.assertEqual([('20200108', 1), ('20200201', 2),
+                          ('20200201b', 3)],
+                         [(r['id'], r['number']) for r in rows])
+        self.assertEqual('The Crown', rows[0]['title'])
+
+
 class SourceTest(Base):
     def test_read_once(self):
         for _ in range(3):
             self.client.get(LIBRARY + '/season-smw-aired-2/children')
-        self.assertEqual(2, len(self.sites.calls))
+        # The list, the recaps and TVmaze's episodes.
+        self.assertEqual(3, len(self.sites.calls))
 
     def test_missing_review_is_remembered(self):
         sources.read('midsouth', 6)
@@ -484,7 +740,7 @@ class SourceTest(Base):
             if not sources.reader.waiting():
                 break
             time.sleep(0.05)
-        self.assertIn('1993-01-02', sources.season_cards('smw', 2))
+        self.assertIn('19930102', sources.season_cards('smw', 2))
 
     def test_a_slow_show_does_not_hold_up_the_rest(self):
         held = threading.Event()
@@ -507,7 +763,8 @@ class SourceTest(Base):
                    for _ in range(8)]
         [t.start() for t in threads]
         [t.join() for t in threads]
-        self.assertLessEqual(len(self.sites.calls), 2)
+        recaps = [c for c in self.sites.calls if 'recaps' in c[0]]
+        self.assertLessEqual(len(recaps), 2)
 
     def test_sources_off(self):
         self.setting('recaps', False)
@@ -521,6 +778,8 @@ class SourceTest(Base):
     def test_titles(self):
         for title, want in (('SMW TV 5/13/1995', '1995-05-13'),
                             ('SMW TV: 5/13/1995', '1995-05-13'),
+                            ('SMW TV #31 5/13/1995', '1995-05-13'),
+                            ('SMW TV XIV 5/13/1995', '1995-05-13'),
                             ('SMW TV Special 5/13/1995', None),
                             ('SMW TV 13/13/1995', None), (None, None)):
             self.assertEqual(want, sources.dated_title(title, 'SMW TV'))
@@ -531,7 +790,7 @@ class SourceTest(Base):
         self.assertEqual(1 + 1, report['steps']['season']
                          ['episodesWithACard'])
         self.assertEqual(200, self.client.get('/health').status_code)
-        self.assertEqual(11, len(self.client.get('/shows').get_json()
+        self.assertEqual(len(catalog.shows()), len(self.client.get('/shows').get_json()
                                  ['shows']))
 
 

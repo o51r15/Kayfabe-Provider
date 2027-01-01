@@ -1,7 +1,7 @@
-"""Plex custom metadata provider for weekly wrestling television.
+"""Plex custom metadata provider for professional wrestling.
 
-One provider, at /kayfabe. It knows a dozen shows most databases have
-only dates for, and fills in who was on each episode from two recap sites.
+One provider, at /kayfabe. Who was on each episode comes from wrestling
+sites; TVmaze fills in around them.
 
 Implements the provider contract documented at
 https://developer.plex.tv/pms/  (API Info -> Metadata Providers).
@@ -11,7 +11,7 @@ import re
 
 from flask import Flask, jsonify
 
-from . import catalog, series, sources, web
+from . import catalog, maze, series, sources, web
 from .config import config
 
 log = logging.getLogger(__name__)
@@ -48,10 +48,12 @@ def create_app():
                          'title': config.title, 'version': config.version},
             'shows': len(catalog.shows()),
             'sources': {'wrestlingRecaps': config.recaps,
-                        '411mania': config.reviews_411},
+                        '411mania': config.reviews_411,
+                        'tvmaze': config.tvmaze},
             'requests': web.stats(),
             'seasonsBeingRead': sources.reader.waiting(),
             'cache': sources.cache_stats(),
+            'tvmazeCache': maze.stats(),
             'selftest': '%s/selftest?q=<show>' % PATH,
         })
 
@@ -59,12 +61,16 @@ def create_app():
     def shows():
         out = []
         for show in catalog.shows().values():
-            rows = catalog.rows(show['key'])
-            out.append({'key': show['key'], 'title': show['title'],
-                        'tvdb': show.get('tvdb'),
-                        'first': rows[0]['date'], 'last': rows[-1]['date'],
-                        'seasons': rows[-1]['season'],
-                        'episodes': len(rows)})
+            row = {'key': show['key'], 'title': show['title'],
+                   'tvdb': show.get('tvdb'), 'tvmaze': show.get('tvmaze')}
+            try:
+                rows = catalog.rows(show['key'])
+            except maze.Unavailable:
+                rows = []
+            if rows:
+                row.update(first=rows[0]['date'], last=rows[-1]['date'],
+                           seasons=rows[-1]['season'], episodes=len(rows))
+            out.append(row)
         return jsonify({'status': 'ok', 'shows': out})
 
     @app.errorhandler(404)

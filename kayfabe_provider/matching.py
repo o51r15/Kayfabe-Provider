@@ -1,7 +1,9 @@
-"""Is this catalog show the one Plex means?
+"""Is this the show Plex means?
 
-The catalog is a dozen shows, so there is no search to rank: a show is
-either named like the title (or by one of its other names) or it isn't.
+The catalog comes first: a show there is either named like the title (or
+by one of its other names) or it isn't. A title it doesn't have is looked
+up on TVmaze, where only wrestling counts.
+
 Scores are the TheTVDB provider's: a sure match is 100, a show with the
 name but the wrong year 60, and Plex's automatic match only ever gets sure
 ones, because a wrong match looks right and an unmatched one can be fixed.
@@ -9,7 +11,7 @@ ones, because a wrong match looks right and an unmatched one can be fixed.
 import re
 import unicodedata
 
-from . import catalog, mapping
+from . import catalog, mapping, maze
 
 SCORE_SURE, SCORE_FLOOR = 100, 82
 SCORE_YEARS_OFF, SCORE_GUESS = 60, 50
@@ -63,8 +65,16 @@ def score(show, wanted, year=None):
 
 def fits_year(show, year):
     rows = catalog.rows(show['key'])
-    first, last = int(rows[0]['date'][:4]), int(rows[-1]['date'][:4])
+    if not rows:
+        return abs(int(year) - (show.get('year') or int(year))) <= 1
+    dates = [r['date'] for r in rows]
+    first, last = int(min(dates)[:4]), int(max(dates)[:4])
     return first - 1 <= int(year) <= last
+
+
+def _scored(shows, wanted, year):
+    found = [(show, score(show, wanted, year)) for show in shows]
+    return sorted((f for f in found if f[1]), key=lambda f: -f[1])
 
 
 def find(hints, title_keys=mapping.TITLE_KEYS, by_file=True):
@@ -80,9 +90,14 @@ def find(hints, title_keys=mapping.TITLE_KEYS, by_file=True):
         wanted = forms(title)
         if not wanted:
             continue
-        found = [(show, score(show, wanted, year))
-                 for show in catalog.shows().values()]
-        found = sorted((f for f in found if f[1]), key=lambda f: -f[1])
+        found = _scored(catalog.shows().values(), wanted, year)
+        if not found or found[0][1] < SCORE_SURE:
+            have = {show['key'] for show, _ in found}
+            more = [show for show in map(catalog.from_maze,
+                                         maze.search(title))
+                    if show['key'] not in have]
+            found = sorted(found + _scored(more, wanted, year),
+                           key=lambda f: -f[1])
         # A title Plex sent is what it means; the filename only helps when
         # there wasn't one.
         if found or raw:

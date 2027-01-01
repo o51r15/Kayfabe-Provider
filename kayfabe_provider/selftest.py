@@ -4,7 +4,7 @@ The failure that matters most is silent: if a provider answers an empty
 container, Plex logs 'Primary provider failed to return a result, skipping
 item' and quietly reverts the library to its built-in agent.
 """
-from . import catalog, matching, series, sources
+from . import catalog, matching, maze, series, sources
 from .config import config
 
 
@@ -19,9 +19,14 @@ def run(query, identifier):
     steps['catalog'] = {'shows': len(catalog.shows())}
     if not catalog.shows():
         return fail('the catalog is empty')
-    found = matching.find({'title': query})
+    try:
+        found = matching.find({'title': query})
+        if found:
+            catalog.rows(found[0][0]['key'])
+    except maze.Unavailable:
+        return fail('TVmaze did not answer')
     if not found or found[0][1] < matching.SCORE_FLOOR:
-        return fail('no show named %r in the catalog' % query)
+        return fail('no wrestling show named %r' % query)
     show = found[0][0]
     rows = catalog.rows(show['key'])
     steps['show'] = {'key': show['key'], 'title': show['title'],
@@ -46,8 +51,8 @@ def run(query, identifier):
                        'episodesWithACard': len(cards)}
     if state == 'failed':
         return fail('a recap site did not answer')
-    sample = next((r for r in rows if r['date'] in cards), rows[0])
+    sample = next((r for r in rows if r['id'] in cards), rows[0])
     steps['sample'] = series.episode_to_item(
-        show, sample, identifier, series.AIRED, cards.get(sample['date']))
+        show, sample, identifier, series.AIRED, cards.get(sample['id']))
     report['status'] = 'ok'
     return report
