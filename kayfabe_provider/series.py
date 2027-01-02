@@ -19,16 +19,19 @@ the order is part of the key:
     ep-<show>-<episode>-<order>     e.g. ep-smw-19930102-aired
 
 An episode is known by its air date, or on shows numbered by TVmaze by its
-TVmaze id (t12345).
+TVmaze id (t12345), or by its number on TMDB (d2x14).
 """
 import datetime
+import html
 import logging
 import re
+import statistics
 import time
 
 from flask import Blueprint, jsonify, request
 
-from . import cards, catalog, mapping, matching, maze, sources, web
+from . import cards, catalog, mapping, matching, maze, people, sources, \
+    tmdb, views, web
 from .config import config, truthy
 
 log = logging.getLogger(__name__)
@@ -38,9 +41,11 @@ AIRED, YEAR = 'aired', 'year'
 ORDERS = ((AIRED, 'kayfabeAiring', 'Aired'),
           (YEAR, 'kayfabeYear', 'By Year'))
 NO_KEY = (None, None, None, None)
+# TMDB's names for episodes that haven't got one.
+UNNAMED_RE = re.compile(r'^(?:episode|show|week|#)\s*#?\d+$', re.I)
 
 _SEASON_RE = re.compile(r'^season-([a-z0-9]+)-(aired|year)-(\d+)$')
-_EPISODE_RE = re.compile(r'^ep-([a-z0-9]+)-(\d{8}b?|t\d+)-(aired|year)$')
+_EPISODE_RE = re.compile(r'^ep-([a-z0-9]+)-(\d{8}b?|t\d+|d\d+x\d+)-(aired|year)$')
 _SHOW_RE = re.compile(r'^show-([a-z0-9]+)$')
 
 
@@ -117,8 +122,10 @@ def in_season(key, season, order):
 def show_to_item(show, identifier):
     key = show_key(show['key'])
     rows = catalog.rows(show['key'])
-    more = catalog.details(show)
-    first = rows[0]['date'] if rows else more.get('premiered') or ''
+    view, more, other = views.now(), maze_says(show), tmdb_says(show)
+    # Specials (season 0) aren't where a show starts.
+    first = next((r['date'] for r in rows if r['season']), '') or \
+        more.get('premiered') or other.get('first') or ''
     item = {
         'ratingKey': key,
         'key': '/library/metadata/%s' % key,
@@ -136,30 +143,123 @@ def show_to_item(show, identifier):
     year = show.get('year') or first[:4]
     if year:
         item['year'] = int(year)
+    # What an entry of our own says, not one made out of TVmaze's or TMDB's.
+    own = show if view.has('own') and not show.get('numbers') else {}
     for field in ('summary', 'studio'):
-        value = show.get(field) or more.get(field)
+        value = own.get(field) or more.get(field) or other.get(field)
         if value:
             item[field] = value
+    # The ids tell which show it is, so every endpoint has them.
+    more_ids, other_ids = catalog.details(show), catalog.more_details(show)
     guids = []
-    if config.guid_tvdb and (show.get('tvdb') or more.get('tvdb')):
-        guids.append('tvdb://%s' % (show.get('tvdb') or more['tvdb']))
-    if more.get('imdb'):
-        guids.append('imdb://%s' % more['imdb'])
+    tvdb = show.get('tvdb') or more_ids.get('tvdb') or other_ids.get('tvdb')
+    if config.guid_tvdb and tvdb:
+        guids.append('tvdb://%s' % tvdb)
+    if more_ids.get('imdb') or other_ids.get('imdb'):
+        guids.append('imdb://%s' % (more_ids.get('imdb') or
+                                    other_ids['imdb']))
+    if other_ids.get('id'):
+        guids.append('tmdb://%s' % other_ids['id'])
     if guids:
         item['Guid'] = [{'id': g} for g in guids]
+    if other.get('tagline'):
+        item['tagline'] = other['tagline']
+    if other.get('certificate'):
+        item['contentRating'] = other['certificate']
+    original = other.get('original') or ''
+    if original and matching.comparable(original) not in \
+            matching.forms(show['title']) and not original.isascii():
+        item['originalTitle'] = original
+    lengths = [r['tmdb']['minutes'] for r in rows
+               if (r.get('tmdb') or {}).get('minutes')]
+    if lengths and view.has('tmdb'):
+        item['duration'] = int(statistics.median(lengths)) * 60000
+    add_rating(item, other.get('rating'))
+    if config.include_cast:
+        cast = people.regulars(other.get('people') or [], config.max_cast,
+                               view.has('commons'))
+        if cast:
+            item['Role'] = cast
     return with_pictures(item, show_pictures(show))
+
+
+def maze_says(show):
+    """What TVmaze knows of a show, where the endpoint has TVmaze."""
+    return catalog.details(show) if views.now().has('tvmaze') else {}
+
+
+def tmdb_says(show):
+    return catalog.more_details(show) if views.now().has('tmdb') else {}
+
+
+def said(row, name):
+    return catalog.said(row, name, [s for s in ('tvmaze', 'tmdb')
+                                    if views.now().has(s)])
+
+
+def add_rating(item, score):
+    """TMDB's score, with its badge."""
+    if config.ratings and score:
+        item['Rating'] = [{'image': 'themoviedb://image.rating',
+                           'type': 'audience', 'value': score}]
+
+
+_known = {}
+
+
+def everybody(show):
+    """people.by_name of everybody TMDB has on a show."""
+    listed = tmdb_says(show).get('people') or []
+    if not listed:
+        return {}
+    have = _known.get(show['key'])
+    if not have or have[0] is not listed:
+        have = _known[show['key']] = (listed, people.by_name(listed))
+    return have[1]
 
 
 # ------------------------------------------------------------------- pictures
 
 def show_pictures(show):
-    poster = catalog.details(show).get('poster') if config.images else None
+    """TVmaze's poster, then TMDB's posters, backgrounds and logos. Plex
+    takes the first of each kind and offers the rest under Edit."""
+    if not config.images:
+        return []
+    other = tmdb_says(show)
+    posters = [maze_says(show).get('poster'), other.get('poster')]
+    more = other.get('pictures') or {}
+    out = []
+    for kind, urls in (
+            ('coverPoster', posters + (more.get('posters') or [])),
+            ('background', [other.get('background')] +
+             (more.get('backdrops') or [])),
+            ('clearLogo', more.get('logos') or [])):
+        out += [(kind, url, show['title'])
+                for url in dict.fromkeys(u for u in urls if u)]
+    return out
+
+
+def season_details(show, rows):
+    """TMDB's season that most of these episodes are in, or {}."""
+    counts = {}
+    for row in rows:
+        if row.get('tmdb_season'):
+            counts[row['tmdb_season']] = counts.get(row['tmdb_season'], 0) + 1
+    number = max(counts, key=counts.get) if counts else None
+    return next((s for s in tmdb_says(show).get('seasons') or []
+                 if s['number'] == number), {})
+
+
+def season_pictures(show, rows):
+    poster = season_details(show, rows).get('poster') if config.images \
+        else None
     return [('coverPoster', poster, show['title'])] if poster else []
 
 
 def episode_pictures(row):
-    if config.images and row.get('image'):
-        return [('snapshot', row['image'], row.get('title') or row['date'])]
+    image = said(row, 'image') if config.images else ''
+    if image:
+        return [('snapshot', image, said(row, 'title') or row['date'])]
     return []
 
 
@@ -169,15 +269,20 @@ def image_list(pictures):
 
 
 def with_pictures(item, pictures):
-    if pictures:
-        item['thumb'] = pictures[0][1]
-        item['Image'] = image_list(pictures)
+    for kind, url, _ in pictures:
+        if kind != 'clearLogo':
+            item.setdefault('art' if kind == 'background' else 'thumb', url)
+    first = {}
+    for picture in pictures:
+        first.setdefault(picture[0], picture)
+    if first:
+        item['Image'] = image_list(first.values())
     return item
 
 
 def make_season(show, season, rows, identifier, order):
     key, parent = season_key(show['key'], season, order), show_key(show['key'])
-    return {
+    item = {
         'ratingKey': key,
         'key': '/library/metadata/%s' % key,
         'guid': '%s://season/%s' % (identifier, key),
@@ -193,6 +298,10 @@ def make_season(show, season, rows, identifier, order):
         'parentTitle': show['title'],
         'parentType': 'show',
     }
+    summary = season_details(show, rows).get('summary')
+    if summary:
+        item['summary'] = summary
+    return with_pictures(item, season_pictures(show, rows))
 
 
 def spoken_date(day):
@@ -207,8 +316,10 @@ def episode_title(show, row, card):
         return cards.line_for(match)
     # A weekly show's episodes have no names of their own. TVmaze puts a
     # number there, the town, or who won.
-    if show.get('numbers') == 'tvmaze' or show.get('titled'):
-        return row.get('title') or spoken_date(row['date'])
+    title = said(row, 'title')
+    if title and (show.get('numbers') or show.get('titled')) and \
+            not UNNAMED_RE.match(title):
+        return title
     return spoken_date(row['date'])
 
 
@@ -237,14 +348,27 @@ def episode_to_item(show, row, identifier, order, card=None):
         'grandparentTitle': show['title'],
         'grandparentType': 'show',
     }
-    # What was on the card first; TVmaze's summary where nobody has one.
-    summary = cards.summary(card, config.spoilers) or row.get('summary')
+    view = views.now()
+    # What somebody wrote about it, then what was on the card.
+    summary = '\n\n'.join(t for t in (
+        said(row, 'summary'),
+        None if view.only_photos else cards.summary(card, config.spoilers))
+        if t)
     if summary:
         item['summary'] = summary
-    if config.include_cast and card:
-        people = cards.cast(card, config.max_cast)
-        if people:
-            item['Role'] = people
+    more = (row.get('tmdb') or {}) if view.has('tmdb') else {}
+    add_rating(item, more.get('rating'))
+    if more.get('minutes'):
+        item['duration'] = more['minutes'] * 60000
+    if config.include_cast:
+        guests = more.get('people') or []
+        cast = people.cast(card, guests, everybody(show), config.max_cast,
+                           view.has('commons')) if card or guests else []
+        if view.only_photos:
+            cast = [r for r in cast if r.get('thumb')]
+        if cast:
+            item['Role'] = cast
+        item.update(people.crew(more.get('crew') or []))
     return with_pictures(item, episode_pictures(row))
 
 
@@ -288,8 +412,12 @@ def wants_children():
 
 # --------------------------------------------------------------- the provider
 
-def make_provider(name, identifier, title):
+def make_provider(name, identifier, title, view=views.ALL):
     bp = Blueprint(name, __name__)
+
+    @bp.before_request
+    def choose_view():
+        views.use(view)
 
     def box(items, offset=0, total=None):
         return container(items, identifier, offset, total)
@@ -302,7 +430,7 @@ def make_provider(name, identifier, title):
         resp = jsonify({'error': 'upstream unavailable',
                         'detail': 'a site did not answer; '
                                   'try again'})
-        busy = web.busy_for()
+        busy = max(web.busy_for(), tmdb.busy_for())
         if busy:
             resp.headers['Retry-After'] = str(busy)
         return resp, 503
@@ -313,32 +441,42 @@ def make_provider(name, identifier, title):
         asked = requested_order(source) or requested_order(request.args)
         return AIRED if asked is None else from_plex_order(asked)
 
-    def cards_for(show, rows):
+    def cards_for(show, rows, wait=None):
         """-> (episode id -> card, failed). Rows of one or more seasons;
         failed only when a site was down and nothing is known at all, so
         Plex is told to try again rather than given bare episodes that
         would wipe the summaries it has."""
         found, failed = {}, False
         # One wait for the lot, however many seasons a page spans.
-        deadline = time.monotonic() + config.wait
+        deadline = time.monotonic() + (config.wait if wait is None
+                                       else wait)
         for season in sorted({r['season'] for r in rows}):
             some, state = sources.read(show['key'], season,
-                                       max(0, deadline - time.monotonic()))
+                                       max(0, deadline - time.monotonic()),
+                                       view.sites)
             found.update(some)
             failed = failed or (state == 'failed' and not some)
         return found, failed
 
-    def season_items(show, order):
-        out = []
-        for no in sorted({number_of(r, order)
-                          for r in catalog.rows(show['key'])}):
-            out.append(make_season(show, no,
-                                   in_season(show['key'], no, order),
-                                   identifier, order))
+    def season_items(show, order, years=False):
+        rows = catalog.rows(show['key'])
+        out, orders = [], [order]
+        if years and order == AIRED:
+            # The years as well, for files in folders named by year. A
+            # refresh only asks for the seasons listed here, and Plex only
+            # shows the ones it has files for.
+            orders.append(YEAR)
+        for each in orders:
+            have = {item['index'] for item in out}
+            for no in sorted({number_of(r, each) for r in rows} - have):
+                out.append(make_season(show, no,
+                                       in_season(show['key'], no, each),
+                                       identifier, each))
         return out
 
     @bp.errorhandler(maze.Unavailable)
-    def no_maze(err):
+    @bp.errorhandler(tmdb.Unavailable)
+    def no_answer(err):
         return unavailable()
 
     @bp.before_request
@@ -370,13 +508,19 @@ def make_provider(name, identifier, title):
     # ------------------------------------------------------------- matching
 
     def by_outside_id(kind, value):
-        field = {'thetvdb': 'tvdb', 'tvmaze': 'tvmaze'}.get(kind)
+        field = {'thetvdb': 'tvdb', 'tvmaze': 'tvmaze',
+                 'tmdb': 'tmdb'}.get(kind)
         for show in catalog.shows().values():
             if field and mapping.text_of(show.get(field)) == value:
                 return show
-        row = maze.show(value) if kind == 'tvmaze' else \
-            maze.lookup(kind, value)
-        return catalog.from_maze(row) if row and maze.is_wrestling(row) \
+        row = None if kind == 'tmdb' else maze.show(value) \
+            if kind == 'tvmaze' else maze.lookup(kind, value)
+        if row and maze.is_wrestling(row):
+            return catalog.best(catalog.from_maze(row))
+        number = value if kind == 'tmdb' else None if kind == 'tvmaze' else \
+            tmdb.find({'thetvdb': 'tvdb'}.get(kind, kind), value)
+        row = tmdb.show(number) if number else None
+        return catalog.from_tmdb(row) if row and tmdb.is_wrestling(row) \
             else None
 
     def show_from_ids(hints, check):
@@ -417,6 +561,7 @@ def make_provider(name, identifier, title):
             # Only a sure match is applied automatically.
             found = [f for f in found if f[1] >= matching.SCORE_FLOOR]
         out = []
+        found = [f for f in found if view.covers(f[0])]
         for show, score in found[:config.max_results]:
             item = show_to_item(show, identifier)
             item['score'] = score
@@ -468,9 +613,10 @@ def make_provider(name, identifier, title):
         # Plex sends includeChildren=1 on the season match and binds files
         # to the children; a season without them binds nothing.
         if truthy(hints.get('includeChildren')) or wants_children():
-            found, failed = cards_for(show, rows)
-            if failed:
-                return unavailable()
+            # Nothing is waited for here: Plex only ties files to episodes
+            # by this, and then asks for the season itself. It waited a
+            # minute a season during a scan otherwise, twice over.
+            found, _ = cards_for(show, rows, wait=0)
             item['Children'] = children_block(
                 [episode_to_item(show, r, identifier, order,
                                  found.get(r['id'])) for r in rows])
@@ -552,7 +698,7 @@ def make_provider(name, identifier, title):
             if wants_children():
                 order = choose()
                 item['Children'] = children_block(
-                    season_items(show, order) if order else [])
+                    season_items(show, order, years=True) if order else [])
             return box([item])
         if kind == 'season':
             rows = in_season(key, what, order)
@@ -617,16 +763,18 @@ def make_provider(name, identifier, title):
 
     @bp.route('/library/metadata/<rating_key>/images', methods=['GET'])
     def images(rating_key):
-        """TVmaze's, where it has one; the recap sites' pictures aren't
-        theirs to give away. Plex asks for this on every show and retries a
+        """TVmaze's and TMDB's; the recap sites' pictures aren't theirs to
+        give away. Plex asks for this on every show and retries a
         404 eight times, so none is an empty list."""
-        kind, key, what, _ = parse_key(rating_key)
+        kind, key, what, order = parse_key(rating_key)
         show = catalog.show(key) if kind else None
         if not show:
             return not_found()
         pictures = []
         if kind == 'show':
             pictures = show_pictures(show)
+        elif kind == 'season':
+            pictures = season_pictures(show, in_season(key, what, order))
         elif kind == 'episode':
             pictures = [p for r in catalog.rows(key) if r['id'] == what
                         for p in episode_pictures(r)]
@@ -634,6 +782,24 @@ def make_provider(name, identifier, title):
             'identifier': identifier, 'size': len(pictures),
             'totalSize': len(pictures), 'offset': 0,
             'Image': image_list(pictures)}})
+
+    @bp.route('/credits', methods=['GET'])
+    def photo_credits():
+        """Who took the photos from Wikimedia Commons, as their licences
+        ask."""
+        lines = []
+        for names, path, licence, artist in people.free_photos():
+            # thumb/5/57/Name.jpg/330px-Name.jpg, or 5/57/Name.jpg
+            name = path.split('/')[3 if path.startswith('thumb/') else 2]
+            lines.append(
+                '<li>%s: <a href="https://commons.wikimedia.org/wiki/File:%s">'
+                'photo</a> by %s, %s</li>' % (
+                    html.escape(names[0]), html.escape(name),
+                    html.escape(artist or 'unknown'), html.escape(licence)))
+        return ('<!doctype html><meta charset="utf-8"><title>Photo credits'
+                '</title><h1>Photo credits</h1><p>From Wikimedia Commons, '
+                'under the licence given with each.</p><ul>%s</ul>'
+                % '\n'.join(lines))
 
     @bp.route('/selftest', methods=['GET'])
     def selftest_route():

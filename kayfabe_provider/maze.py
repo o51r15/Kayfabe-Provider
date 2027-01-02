@@ -24,7 +24,7 @@ _cache = Cache(max_entries=1000, store=cache_store.shared(config),
 # have no genre; the words in a summary only count beside a promotion's or
 # the word itself.
 WRESTLING_RE = re.compile(
-    r"\b(?:pro(?:fessional)? wrestling|wrestling|wrestlers?|wrestlemania|wwe|"
+    r"\b(?:pro(?:fessional)? wrestling|wrestling(?! with\b)|wrestlers?|sports entertainment|wrestlemania|wwe|"
     r"wwf|wwwf|wcw|ecw|nwa|awa|aew|tna|roh|njpw|nxt|smackdown|uswa|uwf|wccw|"
     r"luchadore?s?|lucha (?:libre|underground)|ring of honor|cmll|mlw|"
     r"all elite|monday night raw)\b", re.I)

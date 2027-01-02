@@ -15,11 +15,13 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 '..'))
-os.environ.pop('KAYFABE_CACHE_FILE', None)
+for name in ('KAYFABE_CACHE_FILE', 'TMDB_API_KEY', 'KAYFABE_METAMIRROR'):
+    os.environ.pop(name, None)
 os.environ.setdefault('KAYFABE_LOG_LEVEL', 'CRITICAL')
 
 from kayfabe_provider import (app, cards, catalog, mapping,  # noqa: E402
-                                matching, maze, series, sources, web)
+                                matching, maze, pages, people, series, sources,
+                                tmdb, views, web)
 from kayfabe_provider.config import config  # noqa: E402
 
 IDENT = config.identifier
@@ -137,6 +139,7 @@ class Sites(object):
                               'They meet.', 'https://img/e11.jpg'),
                  maze_episode(12, 2, 1, '2020-09-07', 'The Return'),
                  maze_episode(13, 1, None, '2020-05-05', 'Backstage')]}
+        self.pages = {}  # the end of an address -> a page
         self.down, self.delay, self.calls = set(), 0, []
 
     def get(self, url, params=None):
@@ -161,6 +164,11 @@ class Sites(object):
                     return Reply(text, url=url)
             return Reply('<html>front page</html>',
                          url='https://411mania.com/wrestling/')
+        if 'historyofwwe' in url or 'crazymax' in url:
+            if 'pages' in self.down:
+                return None
+            text = self.pages.get(url.rstrip('/').rsplit('/', 1)[1])
+            return Reply(text or '', status=200 if text else 404)
         if 'recaps' in self.down:
             return None
         if 'slug' in params:
@@ -196,6 +204,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         sources._cache.clear()
         maze.clear()
+        tmdb.clear()
         catalog.reload()
         web.reset()
         self.sites = Sites()
@@ -227,6 +236,10 @@ class Base(unittest.TestCase):
 
 
 class CardTest(unittest.TestCase):
+    def test_comma_before_the_last_partner(self):
+        self.assertEqual(['Carl Red', 'Dan Blue', 'Ed Green'],
+                         cards.people('Carl Red, Dan Blue, & Ed Green'))
+
     def test_numbered_results(self):
         card = cards.from_recap(NUMBERED)
         self.assertEqual('Knoxville, TN', card['location'])
@@ -352,8 +365,8 @@ class CatalogTest(unittest.TestCase):
         row = catalog.slot(key, day)
         return row and (row['season'], row['number'])
 
-    def test_numbers_are_thetvdbs(self):
-        """Spot checks against TheTVDB, which files are named from."""
+    def test_numbers(self):
+        """Spot checks: a changed number breaks somebody's library."""
         for key, day, want in (
                 ('smw', '1992-02-01', (1, 1)), ('smw', '1992-05-30', (1, 18)),
                 ('smw', '1995-11-18', (4, 46)),
@@ -364,7 +377,7 @@ class CatalogTest(unittest.TestCase):
                 ('wccw', '1981-12-26', (1, 1)),
                 ('wccw', '1983-01-01', (2, 1)),
                 ('superstars', '1996-09-22', (11, 38)),
-                ('wcwsn', '1997-05-10', (6, 18)),
+                ('wcwsn', '1997-05-10', (6, 19)),
                 ('wcwsn', '2000-01-08', (9, 1))):
             self.assertEqual(want, self.at(key, day), (key, day))
 
@@ -385,6 +398,14 @@ class CatalogTest(unittest.TestCase):
             self.assertIsNone(catalog.check(show), show['key'])
             self.assertTrue(show.get('summary') or show.get('tvmaze'),
                             show['key'])
+
+    def test_pages_written_wrong(self):
+        show = {'key': 'mine', 'title': 'Mine', 'tvmaze': 1}
+        self.assertIsNone(catalog.check(dict(
+            show, pages={'history': [['mine-{}', 1990, 1991]]})))
+        for bad in ('mine', ['mine'], {'history': ['mine-1990']},
+                    {'history': [['mine-{x}', 1990, 1991]]}):
+            self.assertIn('pages', catalog.check(dict(show, pages=bad)))
 
     def test_own_shows_file(self):
         good = {'key': 'mine', 'title': 'My Show',
@@ -467,7 +488,21 @@ class MatchTest(Base):
             self.assertEqual((1, '1993-01-02', 'January 2, 1993'),
                              (first['index'], first['originallyAvailableAt'],
                               first['title']))
-            self.assertIn('Ann Able vs. Bob Baker', first['summary'])
+            # A match only ties files to episodes; the cards come when the
+            # season itself is asked for.
+            self.drain()
+            season = self.items(self.client.get(
+                LIBRARY + '/season-smw-aired-2?includeChildren=1'))[0]
+            self.assertIn('Ann Able vs. Bob Baker',
+                          season['Children']['Metadata'][0]['summary'])
+
+    def test_a_match_waits_for_nothing(self):
+        catalog.details(catalog.show('smw')), catalog.rows('smw')
+        self.sites.delay = 0.3
+        started = time.monotonic()
+        self.items(self.match(type=3, index=2, includeChildren=1,
+                              parentTitle='Smoky Mountain Wrestling'))
+        self.assertLess(time.monotonic() - started, 0.3)
 
     def test_season_named_by_year(self):
         season = self.items(self.match(
@@ -510,7 +545,11 @@ class MetadataTest(Base):
 
     def test_show(self):
         item = self.items(self.get('show-smw?includeChildren=1'))[0]
-        self.assertEqual(4, item['Children']['size'])
+        # The years too: a refresh only reaches the seasons listed here.
+        self.assertEqual([1, 2, 3, 4, 1992, 1993, 1994, 1995],
+                         [s['index'] for s in item['Children']['Metadata']])
+        self.assertEqual(4, self.get(
+            'show-smw/children').get_json()['MediaContainer']['size'])
         self.assertEqual(['kayfabeAiring', 'kayfabeYear'],
                          [t['id'] for t in item['SeasonType']])
 
@@ -586,11 +625,12 @@ class MazeTest(Base):
                                    found['Children']['Metadata']])
         self.assertIn({'id': 'imdb://tt0000802'}, found['Guid'])
 
-    def test_card_first_then_tvmaze(self):
-        season = self.items(self.match(
-            type=3, index=34, includeChildren=1, parentTitle='WWE Raw'))[0]
+    def test_words_first_then_the_card(self):
+        season = self.get('season-raw-aired-34?includeChildren=1')[0]
         one, two, three = season['Children']['Metadata']
-        self.assertIn('From Big Hall, Springfield, Ohio.', one['summary'])
+        words, card = one['summary'].split('\n\n')
+        self.assertEqual('TVmaze on one.', words)
+        self.assertIn('From Big Hall, Springfield, Ohio.', card)
         self.assertEqual(('January 5, 2026', 'https://img/e3.jpg'),
                          (one['title'], one['thumb']))
         self.assertIn('Ann Able vs. Bob Baker', two['summary'])
@@ -713,12 +753,630 @@ class MazeTest(Base):
         self.assertEqual('The Crown', rows[0]['title'])
 
 
+def tmdb_episode(season, number, day, name='', words='', still=None):
+    return {'season_number': season, 'episode_number': number,
+            'air_date': day, 'name': name or 'Episode %d' % number,
+            'overview': words, 'still_path': still}
+
+
+class TmdbTest(Base):
+    """TMDB in place of its answers; TVmaze as in Sites."""
+
+    def setUp(self):
+        super(TmdbTest, self).setUp()
+        self.setting('metamirror', True)
+        self.shows = {
+            4656: {'name': 'Raw', 'overview': 'TMDB on Raw.',
+                   'first_air_date': '1993-01-11',
+                   'poster_path': '/raw.jpg', 'backdrop_path': '/back.jpg',
+                   'external_ids': {'tvdb_id': 76779, 'imdb_id': 'tt1'}},
+            700: {'name': 'Ring Kings', 'overview': 'Wrestling.',
+                  'first_air_date': '2020-01-06',
+                  'last_air_date': '2020-02-10',
+                  'external_ids': {'imdb_id': 'tt0000090'}},
+            701: {'name': 'Lost Coast Wrestling', 'overview': '',
+                  'first_air_date': '1984-06-02',
+                  'last_air_date': '1985-01-05', 'origin_country': ['CA'],
+                  'networks': [{'name': 'Channel 4'}],
+                  'external_ids': {'tvdb_id': 99}}}
+        self.rows = {
+            4656: [tmdb_episode(33, 1, '2026-01-05', words='TMDB on one.',
+                                still='/one.jpg'),
+                   tmdb_episode(33, 2, '2026-01-13', still='/two.jpg'),
+                   tmdb_episode(33, 3, '2026-01-26', words='The lost one.',
+                                still='/lost.jpg'),
+                   tmdb_episode(33, 4, '2026-02-06', words='One-off.')],
+            700: [tmdb_episode(1, 1, '2020-01-06')],
+            701: [tmdb_episode(1, 1, '1984-06-02', still='/a.jpg'),
+                  tmdb_episode(1, 2, '1984-06-09', 'The Cage', 'A cage.'),
+                  tmdb_episode(2, 1, '1985-01-05')]}
+        self.asked, self.broken = [], False
+        patch = mock.patch.object(tmdb, '_get', self.answer)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def answer(self, path, params):
+        self.asked.append((path, params))
+        if self.broken:
+            raise tmdb.Unavailable(path)
+        if path == '/search/tv':
+            return {'results': [
+                dict(show, id=number) for number, show in self.shows.items()
+                if params['query'].casefold() in show['name'].casefold()]}
+        if path.startswith('/find/'):
+            kind = params['external_source']
+            return {'tv_results': [
+                {'id': n} for n, s in self.shows.items()
+                if str(s['external_ids'].get(kind)) == path[6:]]}
+        number = int(path.split('/')[2])
+        if number not in self.shows:
+            return None
+        rows = self.rows[number]
+        numbers = sorted({r['season_number'] for r in rows})
+        out = dict(self.shows[number], id=number,
+                   number_of_episodes=len(rows), seasons=[
+                       {'season_number': n, 'air_date': next(
+                           r['air_date'] for r in rows
+                           if r['season_number'] == n),
+                        'overview': 'Season words %d.' % n,
+                        'poster_path': '/s%d.jpg' % n} for n in numbers])
+        for part in params['append_to_response'].split(','):
+            if part.startswith('season/'):
+                out[part] = {'episodes': [
+                    r for r in rows
+                    if r['season_number'] == int(part[7:])]}
+        return out
+
+    def get(self, path):
+        return self.items(self.client.get(LIBRARY + '/' + path))
+
+    def raw(self):
+        season = self.get('season-raw-aired-34?includeChildren=1')[0]
+        return season, season['Children']['Metadata']
+
+    def test_fills_in_by_date(self):
+        season, rows = self.raw()
+        one, two, three, lost = rows
+        # TVmaze's own words and picture stay.
+        self.assertTrue(one['summary'].startswith('TVmaze on one.'))
+        self.assertEqual('https://img/e3.jpg', one['thumb'])
+        # A day out is still that week.
+        self.assertEqual(tmdb.IMAGES + '/two.jpg', two['thumb'])
+        self.assertNotIn('thumb', three)
+        self.assertEqual(tmdb.IMAGES + '/s33.jpg', season['thumb'])
+        self.assertEqual('Season words 33.', season['summary'])
+
+    def test_adds_a_week_tvmaze_missed(self):
+        """A Monday in a gap is an episode. The Friday after it is a
+        special, which would put every later number out."""
+        rows = self.raw()[1]
+        self.assertEqual(['2026-01-05', '2026-01-12', '2026-01-19',
+                          '2026-01-26'],
+                         [r['originallyAvailableAt'] for r in rows])
+        self.assertEqual((4, 'ep-raw-20260126-aired', 'The lost one.'),
+                         (rows[3]['index'], rows[3]['ratingKey'],
+                          rows[3]['summary']))
+
+    def test_later_show_under_the_same_id(self):
+        """TMDB has both of Ring of Honor's shows as one. The first must
+        not get an episode of the second, years after it ended."""
+        def ep(day, number=1):
+            return {'date': day, 'season': 1, 'number': number}
+        listed = [ep('2010-12-27'), ep('2011-01-03')]
+        self.assertEqual(['2011-01-10', '2011-01-17'], [
+            e['date'] for e in catalog._missed(listed, [
+                ep('2022-04-04'), ep('2011-01-17'), ep('2011-01-10')])])
+
+    def test_show_pictures(self):
+        show = self.get('show-raw')[0]
+        self.assertEqual(('https://img/802.jpg', tmdb.IMAGES + '/back.jpg'),
+                         (show['thumb'], show['art']))
+        self.assertIn({'id': 'tmdb://4656'}, show['Guid'])
+        pictures = self.client.get(LIBRARY + '/show-raw/images').get_json()
+        self.assertEqual(
+            ['coverPoster', 'coverPoster', 'background'],
+            [i['type'] for i in pictures['MediaContainer']['Image']])
+        for key in ('season-raw-aired-34', 'ep-raw-20260112-aired'):
+            self.assertEqual(1, self.client.get(
+                LIBRARY + '/%s/images' % key
+                ).get_json()['MediaContainer']['size'])
+
+    def test_everything_else_tmdb_has(self):
+        self.shows[4656].update({
+            'tagline': 'It is Monday.', 'vote_average': 6.666,
+            'vote_count': 396, 'content_ratings': {'results': [
+                {'iso_3166_1': 'DE', 'rating': '12'},
+                {'iso_3166_1': 'US', 'rating': 'TV-PG'}]},
+            'images': {'logos': [{'file_path': '/logo.png'}],
+                       'posters': [{'file_path': '/raw.jpg'},
+                                   {'file_path': '/liked.jpg',
+                                    'vote_average': 9}]},
+            'aggregate_credits': {'cast': [
+                {'name': 'Ann Real', 'profile_path': '/ann.jpg',
+                 'total_episode_count': 5,
+                 'roles': [{'character': 'Ann Able'}]},
+                {'name': 'Hal Host', 'total_episode_count': 900,
+                 'roles': [{'character': 'Self - Host'}]}]}})
+        self.rows[4656][1].update({
+            'vote_average': 7.25, 'vote_count': 3, 'runtime': 120,
+            'guest_stars': [
+                {'name': 'Bob Baker', 'profile_path': '/bob.jpg',
+                 'character': 'Self'},
+                {'name': 'Zed Last', 'character': 'The Zed'}],
+            'crew': [{'name': 'Kim Cut', 'job': 'Director'},
+                     {'name': 'Kim Cut', 'job': 'Editor'}]})
+        show = self.get('show-raw')[0]
+        self.assertEqual(
+            ('It is Monday.', 'TV-PG', 7200000, 6.7),
+            (show['tagline'], show['contentRating'], show['duration'],
+             show['Rating'][0]['value']))
+        photo = tmdb.PHOTOS
+        self.assertEqual(
+            [{'tag': 'Hal Host', 'order': 1, 'role': 'Host'},
+             {'tag': 'Ann Real', 'order': 2, 'role': 'Ann Able',
+              'thumb': photo + '/ann.jpg'}], show['Role'])
+        # One of each kind on the show, and all of them under Edit.
+        self.assertEqual(['coverPoster', 'background', 'clearLogo'],
+                         [i['type'] for i in show['Image']])
+        pictures = self.client.get(LIBRARY + '/show-raw/images').get_json()
+        self.assertEqual(5, pictures['MediaContainer']['size'])
+        two = self.raw()[1][1]
+        cast = {r['tag']: r for r in two['Role']}
+        # On the card under a ring name, with the photo from the show.
+        self.assertEqual(('Ann Able', photo + '/ann.jpg'),
+                         (cast['Ann Real']['role'],
+                          cast['Ann Real']['thumb']))
+        self.assertEqual({'tag': 'Bob Baker', 'order': 1,
+                          'thumb': photo + '/bob.jpg'}, cast['Bob Baker'])
+        self.assertEqual('The Zed', cast['Zed Last']['role'])
+        self.assertEqual(
+            ([{'tag': 'Kim Cut'}], 7200000, 7.2),
+            (two['Director'], two['duration'], two['Rating'][0]['value']))
+
+    def test_show_only_tmdb_has(self):
+        for hints in ({'title': 'Lost Coast Wrestling'},
+                      {'title': 'x {tmdb-701}'},
+                      {'title': 'Lost Coast Wrestling', 'guid': 'tvdb://99'}):
+            show = self.items(self.match(type=2, includeChildren=1,
+                                         **hints))[0]
+            self.assertEqual(('show-d701', 100, 1984, 'Channel 4',
+                              [{'tag': 'Canada'}]),
+                             (show['ratingKey'], show['score'], show['year'],
+                              show['studio'], show['Country']))
+            self.assertEqual([1, 2], [s['index'] for s in
+                                      show['Children']['Metadata']])
+        rows = self.get('season-d701-aired-1?includeChildren=1'
+                        )[0]['Children']['Metadata']
+        self.assertEqual(['June 2, 1984', 'The Cage'],
+                         [r['title'] for r in rows])
+        one = self.get(rows[1]['ratingKey'])[0]
+        self.assertEqual(('ep-d701-d1x2-aired', 'A cage.', 2),
+                         (one['ratingKey'], one['summary'], one['index']))
+        # Files in year folders.
+        year = self.items(self.match(
+            type=3, parentTitle='Lost Coast Wrestling', index=1984,
+            includeChildren=1))[0]
+        self.assertEqual(2, year['Children']['size'])
+
+    def test_told_by_keywords_and_other_names(self):
+        self.shows[703] = {
+            'name': 'Real Coast', 'overview': 'A life.',
+            'first_air_date': '1984-05-29',
+            'alternative_titles': {'results': [
+                {'title': 'WWF Tuesday Coast Titans'}]},
+            'keywords': {'results': [{'name': 'pro wrestler'}]}}
+        self.rows[703] = [tmdb_episode(1, 1, '1984-05-29')]
+        self.shows[703]['external_ids'] = {}
+        show = self.items(self.match(type=2, title='Real Coast'))[0]
+        self.assertEqual('show-d703', show['ratingKey'])
+
+    def test_tvmaze_first(self):
+        """One show on both is TVmaze's, unless it has only a part."""
+        for hints in ({'title': 'Ring Kings'}, {'guid': 'tvdb://5090'}):
+            found = self.items(self.match(type=2, manual=1, **hints))
+            self.assertEqual(['show-m90'], [s['ratingKey'] for s in found])
+        self.rows[700] = [
+            tmdb_episode(1, n, '2020-01-%02d' % (5 + n)) for n in range(1, 9)]
+        tmdb.clear()
+        for hints in ({'title': 'Ring Kings'}, {'guid': 'tvdb://5090'}):
+            found = self.items(self.match(type=2, manual=1, **hints))
+            self.assertEqual(['show-d700'], [s['ratingKey'] for s in found])
+
+    def test_not_wrestling(self):
+        self.shows[702] = {'name': 'Lost Coast', 'external_ids': {},
+                           'overview': 'Surfers.'}
+        self.rows[702] = []
+        self.assertEqual([], self.items(self.match(
+            type=2, title='Lost Coast Surf')))
+        found = self.items(self.match(type=2, title='Lost Coast', manual=1))
+        self.assertEqual(['show-d701'], [s['ratingKey'] for s in found])
+
+    def test_nothing_but_wrestling(self):
+        """Not by name, by TMDB's number, nor by address."""
+        self.shows[704] = {
+            'name': 'Quiet Town', 'external_ids': {'tvdb_id': 70},
+            'overview': 'A detective wrestling with guilt.'}
+        self.rows[704] = [tmdb_episode(1, 1, '2020-01-01')]
+        for hints in ({'title': 'Quiet Town'}, {'title': 'x {tmdb-704}'},
+                      {'title': 'x', 'guid': 'tmdb://704'},
+                      {'title': 'x', 'guid': 'tvdb://70'}):
+            self.assertEqual([], self.items(self.match(type=2, manual=1,
+                                                       **hints)))
+        for path in ('show-d704', 'show-d704/children', 'show-d704/images',
+                     'season-d704-aired-1', 'ep-d704-d1x1-aired'):
+            self.assertEqual(404, self.client.get(
+                LIBRARY + '/' + path).status_code, path)
+
+    def test_down(self):
+        """Not an empty answer, and what was read before still counts."""
+        self.broken = True
+        resp = self.client.get(LIBRARY + '/season-raw-aired-34')
+        self.assertEqual(503, resp.status_code)
+        self.broken = False
+        self.raw()
+        self.broken = True
+        self.setting('episodes_ttl', -1)
+        self.assertEqual(4, len(self.raw()[1]))
+
+    def test_key_switched_off(self):
+        """What was read stays; a show nothing is kept of isn't 'gone'."""
+        self.raw()
+        before = self.raw()[1]
+
+        def no(path, params):
+            tmdb._pause['refused'] = time.time() + 300
+            raise tmdb.Refused(path)
+        with mock.patch.object(tmdb, '_get', no):
+            self.setting('episodes_ttl', -1)
+            self.assertEqual([e.get('thumb') for e in before],
+                             [e.get('thumb') for e in self.raw()[1]])
+            self.assertEqual(503, self.client.get(
+                LIBRARY + '/show-d701').status_code)
+            self.assertTrue(self.get('season-smw-aired-2'))
+
+    def test_read_once(self):
+        self.raw()
+        asked = len(self.asked)
+        self.raw()
+        self.get('show-raw')
+        self.assertEqual(asked, len(self.asked))
+
+    def test_off_unless_switched_on(self):
+        self.setting('metamirror', False)
+        self.assertIsNone(tmdb.route())
+        self.assertEqual(3, len(self.raw()[1]))
+        self.assertEqual([], self.asked)
+        self.setting('tmdb_key', 'k')
+        self.assertEqual('direct', tmdb.route())
+        self.setting('tmdb', False)
+        self.assertIsNone(tmdb.route())
+
+
+YEAR_PAGE = '''<html><script>1/1/93: x</script><article>
+<h1>Smoky Mountain Wrestling – 1993 Results</h1>
+<p>SMW @ Morristown, TN – High School – January 8, 1993 (500)<br/>
+ The Hornet defeated Somebody Else</p>
+<p>12/30/92; Greenville, SC; Memorial Auditorium (2,000)<br/>
+1/9/93 – hosted by Bob Caudle &amp; Dutch Mantel; featured a promo in which
+ Cornette said he defeated cancer:<br/>
+ Bobby Blaze pinned Killer Kyle at 3:10 with a roll up; after the bout,
+ Kyle pinned the referee<br/>
+ TV Title Tournament Finals: SMW Champion Brian Lee (w/ Tammy) defeated
+ Tim Horner via disqualification at the 58-second mark (1/4/93; Marion, VA)
+ <br/> Team One fought Team Two to a no contest when One pinned Two<br/>
+ The Hornet vs. Ghost<br/></p>
+<p>1/16/93:<br/> Highlights of Lee vs. Horner<br/></p>
+<p>1/17/93 Dallas<br/> A Man defeated B Man</p></article></html>'''
+NITRO_PAGE = '''<article>WCW @ Atlanta, GA – Georgia Dome – January 5, 1998
+<br>Dark Man defeated Other Man<br>Monday Nitro:<br>
+ WCW US Champion Dallas Page defeated Chris Jericho (The Best of Nitro)<br>
+WCW @ Macon, GA – Coliseum – January 6, 1998<br> C defeated D
+</article>'''
+
+
+class PageTest(Base):
+    def test_a_year_page(self):
+        found = pages.read(YEAR_PAGE)
+        self.assertEqual(['1993-01-09', '1993-01-16'], sorted(found))
+        card = found['1993-01-09']
+        self.assertEqual(('Memorial Auditorium, Greenville, SC',
+                          ['Bob Caudle', 'Dutch Mantel']),
+                         (card['location'], card['hosts']))
+        self.assertEqual(
+            'Bobby Blaze vs. Killer Kyle; SMW Champion Brian Lee (w/ Tammy) '
+            'vs. Tim Horner (TV Title Tournament Finals); Team One vs. Team '
+            'Two; Ghost vs. The Hornet. Hosted by Bob Caudle and Dutch '
+            'Mantel. From Memorial Auditorium, Greenville, SC.',
+            cards.summary(card))
+        self.assertEqual([], found['1993-01-16']['matches'])
+
+    def test_a_page_of_events(self):
+        found = pages.read(NITRO_PAGE, 'Monday Nitro')
+        self.assertEqual({'1998-01-05'}, set(found))
+        self.assertEqual(1, len(found['1998-01-05']['matches']))
+        self.assertEqual('Georgia Dome, Atlanta, GA',
+                         found['1998-01-05']['location'])
+
+    def test_a_list_of_shows(self):
+        found = pages.read(
+            '<article>Mid-South Wrestling 1982 TV Listings<br>'
+            'Mid-South Wrestling 1/7/82<br>~ Interviews w/ Dusty Rhodes<br>'
+            '● “Dr. Death” Steve Williams vs. Art Crews<br>'
+            '● Kamala vs. Mr. X (Highlights from 1/1/82)</article>')
+        self.assertEqual(['1982-01-07'], list(found))
+        self.assertEqual(2, len(found['1982-01-07']['matches']))
+
+    def test_one_page_answers_for_a_season(self):
+        self.sites.pages['smw-results-1993'] = YEAR_PAGE
+        found, state = sources.read('smw', 2)
+        self.assertEqual('ok', state)
+        self.assertEqual(4, len(found['19930109']['matches']))
+        # The week it didn't have comes from the recaps as before.
+        self.assertTrue(found['19930102']['matches'])
+        asked = len(self.sites.calls)
+        sources.read('smw', 2)
+        self.assertEqual(0, sum('historyofwwe' in url for url, _ in
+                                self.sites.calls[asked:]))
+
+    def test_down_is_not_empty(self):
+        self.sites.down = {'pages'}
+        found, state = sources.read('smw', 2)
+        self.assertEqual('failed', state)
+        self.assertTrue(found)  # the recaps were up
+        self.sites.down = set()
+        self.sites.pages['smw-results-1993'] = YEAR_PAGE
+        self.assertEqual('ok', sources.read('smw', 2)[1])
+
+    def test_switched_off(self):
+        self.setting('history', False)
+        self.setting('crazymax', False)
+        sources.read('smw', 2)
+        self.assertFalse([u for u, _ in self.sites.calls
+                          if 'historyofwwe' in u or 'crazymax' in u])
+
+    def test_every_page_address_has_its_years(self):
+        for key, show in catalog.shows().items():
+            for site, listed in (show.get('pages') or {}).items():
+                self.assertIn(site, ('history', 'crazymax'), key)
+                for name, first, last in listed:
+                    self.assertTrue(1970 < first <= last < 2030, name)
+                    self.assertTrue(name.format(first))
+
+
+class PhotoTest(Base):
+    def test_free_photos(self):
+        role = people.cast({'matches': [{'sides': [
+            'Jerry Lawler', 'Nobody At All']}]}, [], {}, 40)
+        self.assertEqual('Jerry Lawler', role[0]['tag'])
+        self.assertRegex(role[0]['thumb'], r'^https://thumb\.wikimedia\.org/'
+                         r'wikipedia/commons/thumb/.+/330px-.+$')
+        self.assertEqual({'tag': 'Nobody At All', 'order': 2}, role[1])
+
+    def test_tmdbs_photo_first(self):
+        guest = {'name': 'Jerry Lawler', 'as': [], 'photo': 'https://t/1.jpg'}
+        card = {'matches': [{'sides': ['Jerry Lawler', 'X Y']}]}
+        self.assertEqual('https://t/1.jpg',
+                         people.cast(card, [guest], {}, 9)[0]['thumb'])
+        guest['photo'] = ''
+        self.assertIn('wikimedia',
+                      people.cast(card, [guest], {}, 9)[0]['thumb'])
+        self.setting('commons', False)
+        self.assertNotIn('thumb', people.cast(card, [guest], {}, 9)[0])
+
+    def test_everybody_is_credited(self):
+        for names, path, licence, _ in people.free_photos():
+            self.assertTrue(names and path and licence, names)
+        page = self.client.get('/kayfabe/credits').get_data(as_text=True)
+        self.assertEqual(len(people.free_photos()), page.count('<li>'))
+
+
+class ViewTest(TmdbTest):
+    """The same night on every endpoint."""
+
+    def setUp(self):
+        super(ViewTest, self).setUp()
+        self.shows[4656].update({
+            'tagline': 'It is Monday.', 'vote_average': 6, 'vote_count': 9})
+        self.rows[4656][0].update({
+            'vote_average': 7, 'vote_count': 3, 'runtime': 120,
+            'guest_stars': [{'name': 'Jerry Lawler', 'character': '',
+                             'profile_path': '/jerry.jpg'}]})
+        self.sites.reviews['joes-wwe-raw-review-1-5-26'] = \
+            WEEKLY.replace('Ann Able', 'Jerry Lawler')
+
+    def at(self, view, path):
+        return self.client.get('/kayfabe%s/library/metadata/%s' % (
+            view and '/' + view, path))
+
+    def night(self, view):
+        season = self.items(self.at(
+            view, 'season-raw-aired-34?includeChildren=1'))[0]
+        return season['Children']['Metadata']
+
+    def test_one_source_each(self):
+        photos = {v.name: {r['tag']: r.get('thumb', '') for r in
+                           self.night(v.name)[0].get('Role', [])}
+                  for v in views.VIEWS}
+        one = {v.name: self.night(v.name)[0] for v in views.VIEWS}
+        words = {name: e.get('summary', '') for name, e in one.items()}
+        card = words['411mania']
+        self.assertIn('Jerry Lawler', card)
+        self.assertEqual('TVmaze on one.', words['tvmaze'])
+        self.assertEqual('TMDB on one.', words['tmdb'])
+        self.assertEqual('TMDB on one.', words['private'])
+        self.assertEqual('TVmaze on one.\n\n' + card, words['public'])
+        self.assertEqual(words['public'], words[''])
+        for name in ('commons', 'historyofwwe', 'crazymax',
+                     'wrestlingrecaps'):
+            self.assertEqual('', words[name], name)
+        pictures = {name: e.get('thumb') for name, e in one.items()}
+        for name in ('', 'public', 'tvmaze'):
+            self.assertEqual('https://img/e3.jpg', pictures[name], name)
+        for name in ('tmdb', 'private'):
+            self.assertEqual(tmdb.IMAGES + '/one.jpg', pictures[name], name)
+        for name in ('commons', '411mania'):
+            self.assertIsNone(pictures[name], name)
+        # Photos: TMDB's, Commons', or the name alone.
+        for name in ('', 'tmdb', 'private'):
+            self.assertIn('tmdb', photos[name]['Jerry Lawler'], name)
+        for name in ('public', 'commons'):
+            self.assertIn('wikimedia', photos[name]['Jerry Lawler'], name)
+        self.assertEqual('', photos['411mania']['Jerry Lawler'])
+        self.assertTrue(all(photos['commons'].values()))
+        self.assertEqual({}, photos['tvmaze'])
+
+    def test_nothing_of_tmdbs_in_public(self):
+        for path in ('show-raw?includeChildren=1',
+                     'season-raw-aired-34?includeChildren=1',
+                     'show-raw/images', 'ep-raw-20260112-aired/images'):
+            for view in views.VIEWS:
+                text = self.at(view.name, path).get_data(as_text=True)
+                if view.has('tmdb'):
+                    continue
+                for mark in ('image.tmdb.org', 'themoviedb', 'TMDB on',
+                             'It is Monday', 'The lost one', 'duration'):
+                    self.assertNotIn(mark, text, (view.name, path))
+
+    def test_the_same_episodes_everywhere(self):
+        want = [(e['index'], e['originallyAvailableAt'], e['ratingKey'])
+                for e in self.night('')]
+        for view in views.VIEWS:
+            self.assertEqual(want, [
+                (e['index'], e['originallyAvailableAt'], e['ratingKey'])
+                for e in self.night(view.name)], view.name)
+
+    def test_each_its_own_identifier(self):
+        seen = set()
+        for view in views.VIEWS:
+            path = '/kayfabe' + (view.name and '/' + view.name)
+            told = self.client.get(path).get_json()['MediaProvider']
+            self.assertRegex(told['identifier'], app.IDENTIFIER_RE)
+            seen.add(told['identifier'])
+            item = self.items(self.at(view.name, 'show-raw'))[0]
+            self.assertTrue(item['guid'].startswith(
+                told['identifier'] + '://'))
+        self.assertEqual(len(views.VIEWS), len(seen))
+
+    def test_one_source_matches_what_it_has(self):
+        def found(view, title):
+            return self.items(self.client.post(
+                '/kayfabe/%s/library/metadata/matches' % view,
+                json={'type': 2, 'title': title}))
+        self.assertTrue(found('historyofwwe', 'Smoky Mountain Wrestling'))
+        self.assertFalse(found('crazymax', 'Smoky Mountain Wrestling'))
+        self.assertTrue(found('public', 'Lost Coast Wrestling'))
+        self.assertFalse(found('tvmaze', 'Lost Coast Wrestling'))
+        self.assertTrue(found('tmdb', 'Lost Coast Wrestling'))
+
+    def test_reads_only_its_own_site(self):
+        self.sites.pages['smw-results-1993'] = YEAR_PAGE
+        path = 'season-smw-aired-2?includeChildren=1'
+        rows = self.items(self.at('historyofwwe', path)
+                          )[0]['Children']['Metadata']
+        self.assertEqual(['1993-01-09'], [
+            r['originallyAvailableAt'] for r in rows if r.get('summary')])
+        self.assertFalse([u for u, _ in self.sites.calls if 'recaps' in u])
+        # ...and asks it about nights another site has already told of.
+        rows = self.items(self.at('wrestlingrecaps', path)
+                          )[0]['Children']['Metadata']
+        self.assertIn('1993-01-09', [
+            r['originallyAvailableAt'] for r in rows if r.get('summary')])
+        before = len(self.sites.calls)
+        self.at('tvmaze', path)
+        self.assertFalse([u for u, _ in self.sites.calls[before:]
+                          if 'tvmaze' not in u])
+
+
+class TmdbCallTest(unittest.TestCase):
+    def setUp(self):
+        tmdb.clear()
+        self.addCleanup(tmdb.clear)
+        tmdb._local.session = mock.Mock()
+        self.addCleanup(tmdb._local.__dict__.clear)
+        for name, value in (('metamirror', True), ('tmdb_key', ''),
+                            ('metamirror_key', 'mm_secret')):
+            patch = mock.patch.object(config, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def reply(self, *args, **more):
+        tmdb._local.session.get.side_effect = None
+        tmdb._local.session.get.return_value = Reply(*args, **more)
+
+    def sent(self):
+        return tmdb._local.session.get.call_args
+
+    def test_key_goes_in_a_header(self):
+        self.reply({'id': 1})
+        tmdb._get('/tv/1', {})
+        args, more = self.sent()
+        self.assertEqual('https://mmapi.sickbot.org/api/v1/tmdb/3/tv/1',
+                         args[0])
+        self.assertEqual('mm_secret', more['headers']['X-Api-Key'])
+        self.assertNotIn('mm_secret', str(more['params']))
+
+    def test_own_key_goes_to_tmdb(self):
+        for key, where in (('abc', 'params'), ('eyJx', 'headers')):
+            with mock.patch.object(config, 'tmdb_key', key):
+                self.reply({'id': 1})
+                tmdb._get('/tv/1', {})
+            args, more = self.sent()
+            self.assertEqual('https://api.themoviedb.org/3/tv/1', args[0])
+            self.assertIn(key, str(more[where]))
+            self.assertNotIn('X-Api-Key', more['headers'])
+
+    def test_dropped_connection_is_tried_again(self):
+        tmdb._local.session.get.side_effect = [
+            tmdb.requests.ConnectionError('closed'), Reply({'id': 1})]
+        self.assertEqual({'id': 1}, tmdb._get('/tv/1', {}))
+        self.assertFalse(tmdb.busy_for())
+
+    def test_told_to_wait(self):
+        self.reply({}, status=429, headers={'Retry-After': '40'})
+        for _ in range(2):
+            with self.assertRaises(tmdb.Unavailable):
+                tmdb._get('/tv/1', {})
+        self.assertEqual(1, tmdb._local.session.get.call_count)
+        self.assertGreater(tmdb.busy_for(), 30)
+
+    def test_not_found_is_only_tmdbs_own(self):
+        self.reply({'status_code': 34}, status=404)
+        self.assertIsNone(tmdb._get('/tv/1', {}))
+        self.reply('<html>', status=404)
+        with self.assertRaises(tmdb.Unavailable):
+            tmdb._get('/tv/1', {})
+
+    def test_refused_key_is_tried_again(self):
+        self.reply({}, status=403)
+        self.assertIsNone(tmdb.show(1))
+        self.reply({'id': 1, 'name': 'X'})
+        self.assertIsNone(tmdb.show(1))  # not asked again yet
+        later = time.time() + 301
+        with mock.patch.object(tmdb.time, 'time', lambda: later):
+            self.assertEqual('X', tmdb.show(1)['name'])
+
+    def test_refused_key_goes_on_without(self):
+        self.reply({}, status=401)
+        self.assertIsNone(tmdb.show(1))
+        self.assertTrue(tmdb.refused())
+        self.assertEqual(1, tmdb._local.session.get.call_count)
+        self.assertEqual([], tmdb.search('x'))
+
+    def test_no_key_in_the_log(self):
+        tmdb._local.session.get.side_effect = \
+            tmdb.requests.ConnectionError('https://x/?api_key=mm_secret')
+        with self.assertLogs('kayfabe_provider.tmdb') as logs:
+            with self.assertRaises(tmdb.Unavailable):
+                tmdb._get('/tv/1', {})
+        self.assertNotIn('mm_secret', ' '.join(logs.output))
+
+
 class SourceTest(Base):
     def test_read_once(self):
         for _ in range(3):
             self.client.get(LIBRARY + '/season-smw-aired-2/children')
         # The list, the recaps and TVmaze's episodes.
-        self.assertEqual(3, len(self.sites.calls))
+        self.assertEqual(4, len(self.sites.calls))
 
     def test_missing_review_is_remembered(self):
         sources.read('midsouth', 6)

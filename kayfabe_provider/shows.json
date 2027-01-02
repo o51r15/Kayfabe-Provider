@@ -4,62 +4,69 @@
       "key": "raw",
       "title": "WWE Raw",
       "aliases": [
-        "WWE Monday Night Raw",
-        "WWF Raw",
-        "WWF Monday Night Raw",
-        "Monday Night Raw",
-        "WWF Raw Is War",
-        "Raw Is War"
-      ],
+        "WWE Monday Night Raw", "WWF Raw", "WWF Monday Night Raw",
+        "Monday Night Raw", "WWF Raw Is War", "Raw Is War", "Raw"],
       "year": 1993,
+      "tmdb": 4656,
       "tvmaze": 802,
       "tvdb": 76779,
       "studio": "WWE",
       "recaps": ["WWF RAW", "WWE RAW"],
-      "reviews411": ["wwe-raw", "monday-night-raw", "raw"]
+      "reviews411": ["wwe-raw", "monday-night-raw", "raw"],
+      "pages": {
+        "history": [
+          ["wwf-raw-{}", 1993, 2001],
+          ["wwe-raw-{}", 2002, 2013]],
+        "crazymax": [
+          ["wwfraw93results", 1993, 1993],
+          ["wwfraw98results", 1998, 1998]]}
     },
     {
       "key": "smackdown",
       "title": "WWE SmackDown",
       "aliases": [
-        "WWE Friday Night SmackDown",
-        "Friday Night SmackDown",
-        "WWF SmackDown",
-        "WWE SmackDown Live",
-        "SmackDown Live",
-        "SmackDown"
-      ],
+        "WWE Friday Night SmackDown", "Friday Night SmackDown",
+        "WWF SmackDown", "WWE SmackDown Live", "SmackDown Live", "SmackDown"],
       "year": 1999,
+      "tmdb": 1549,
       "tvmaze": 803,
       "tvdb": 75640,
       "studio": "WWE",
       "recaps": ["WWF Smackdown", "WWE Smackdown", "WWE Smackdown Live"],
-      "reviews411": ["smackdown", "smackdown-live"]
+      "reviews411": ["smackdown", "smackdown-live"],
+      "pages": {
+        "history": [
+          ["wwf-smackdown-{}", 1999, 2001],
+          ["wwe-smackdown-{}", 2002, 2013]]}
     },
     {
       "key": "nxt",
       "title": "WWE NXT",
       "aliases": ["NXT"],
       "year": 2010,
+      "tmdb": 31991,
       "tvmaze": 2266,
       "tvdb": 144541,
       "studio": "WWE",
       "recaps": ["NXT TV", "NXT"],
       "reviews411": ["nxt"],
       "season_starts": [
-        "2010-02-23",
-        "2010-06-08",
-        "2010-09-07",
-        "2010-12-07",
-        "2011-03-08",
-        "2012-06-20"
-      ]
+        "2010-02-23", "2010-06-08", "2010-09-07", "2010-12-07", "2011-03-08",
+        "2012-06-20"],
+      "pages": {
+        "history": [
+          ["wwe-nxt-season-1", 2010, 2010],
+          ["wwe-nxt-season-2", 2010, 2010],
+          ["wwe-nxt-season-3", 2010, 2010],
+          ["wwe-nxt-season-5", 2011, 2012],
+          ["wwe-nxt-season-6", 2012, 2012]]}
     },
     {
       "key": "dynamite",
       "title": "AEW Dynamite",
       "aliases": ["All Elite Wrestling: Dynamite", "All Elite Wrestling Dynamite"],
       "year": 2019,
+      "tmdb": 91555,
       "tvmaze": 42189,
       "tvdb": 369003,
       "studio": "AEW",
@@ -72,6 +79,7 @@
       "title": "AEW Collision",
       "aliases": ["All Elite Wrestling: Collision"],
       "year": 2023,
+      "tmdb": 226687,
       "tvmaze": 68778,
       "tvdb": 435034,
       "studio": "AEW",
@@ -82,49 +90,48 @@
       "key": "impact",
       "title": "TNA iMPACT!",
       "aliases": [
-        "TNA Impact",
-        "TNA iMPACT Wrestling",
-        "Impact Wrestling",
-        "iMPACT!",
-        "NWA-TNA Impact"
-      ],
+        "TNA Impact", "TNA iMPACT Wrestling", "Impact Wrestling", "iMPACT!",
+        "NWA-TNA Impact"],
       "year": 2004,
+      "tmdb": 4638,
       "tvmaze": 1349,
       "tvdb": 264684,
       "studio": "TNA Wrestling",
       "recaps": ["TNA Impact", "NWA-TNA Impact", "Impact"],
-      "reviews411": ["impact-wrestling", "tna-impact", "impact"]
+      "reviews411": ["impact-wrestling", "tna-impact", "impact"],
+      "pages": {
+        "history": [
+          ["tna-impact-{}", 2012, 2013]]}
     },
     {
       "key": "smw",
       "title": "Smoky Mountain Wrestling",
       "aliases": ["SMW", "SMW TV"],
       "year": 1992,
+      "tmdb": 303838,
       "tvdb": 379299,
       "studio": "Smoky Mountain Wrestling",
       "summary": "Jim Cornette's Appalachian territory, and one of the last of its kind. Weekly television taped in small towns around Tennessee, Kentucky, Virginia and the Carolinas, from February 1992 until the company closed in late 1995.",
-      "runs": [
-        ["1992-02-01", "1995-11-25"]],
+      "runs": [["1992-02-01", "1995-11-25"]],
       "recaps": ["SMW TV"],
-      "tvmaze": 27324
+      "tvmaze": 27324,
+      "pages": {
+        "history": [
+          ["smw-results-{}", 1992, 1995]]}
     },
     {
       "key": "cwa",
       "title": "CWA Championship Wrestling",
       "aliases": [
-        "CWA Memphis Wrestling",
-        "CWA Memphis Championship Wrestling",
-        "Continental Wrestling Association",
-        "USWA Championship Wrestling",
-        "Memphis Wrestling",
-        "CWA Wrestling"
-      ],
+        "CWA Memphis Wrestling", "CWA Memphis Championship Wrestling",
+        "Continental Wrestling Association", "USWA Championship Wrestling",
+        "Memphis Wrestling", "CWA Wrestling"],
       "year": 1977,
+      "tmdb": 244513,
       "tvdb": 377379,
       "studio": "Continental Wrestling Association",
       "summary": "Saturday morning studio wrestling from Memphis, Tennessee, hosted for most of its run by Lance Russell and Dave Brown and built around Jerry Lawler. The promotion became the USWA in 1989 and the show carried on until 1997.",
-      "runs": [
-        ["1977-03-19", "1997-10-18"]],
+      "runs": [["1977-03-19", "1997-10-18"]],
       "recaps": ["CWA TV", "Memphis Wrestling TV", "Memphis Wrestling"],
       "reviews411": ["memphis-wrestling", "uswa-championship-wrestling"]
     },
@@ -132,21 +139,19 @@
       "key": "midsouth",
       "title": "Mid-South Wrestling",
       "aliases": [
-        "Mid South Wrestling",
-        "Mid-South Wrestling (UWF)",
-        "MSW",
-        "Universal Wrestling Federation",
-        "UWF Mid-South",
-        "UWF"
-      ],
+        "Mid South Wrestling", "Mid-South Wrestling (UWF)", "MSW",
+        "Universal Wrestling Federation", "UWF Mid-South", "UWF"],
       "year": 1979,
+      "tmdb": 299575,
       "tvdb": 359295,
       "studio": "Mid-South Wrestling Association",
       "summary": "Bill Watts' hard-hitting territory across Louisiana, Oklahoma, Mississippi and Arkansas. It went national as the Universal Wrestling Federation in 1986 and was sold to Jim Crockett Promotions the following year.",
-      "runs": [
-        ["1979-09-15", "1987-12-26"]],
+      "runs": [["1979-09-15", "1987-12-26"]],
       "recaps": ["MSW TV"],
-      "reviews411": ["mid-south-wrestling", "universal-wrestling-federation"]
+      "reviews411": ["mid-south-wrestling", "universal-wrestling-federation"],
+      "pages": {
+        "crazymax": [
+          ["msw-{}-results", 1981, 1983]]}
     },
     {
       "key": "wccw",
@@ -154,13 +159,12 @@
       "aliases": ["WCCW", "USWA Challenge"],
       "year": 1981,
       "first_season_year": 1982,
+      "tmdb": 100169,
       "tvdb": 396656,
       "studio": "World Class Championship Wrestling",
       "summary": "The Von Erich family's Dallas promotion, taped at the Sportatorium and syndicated far beyond Texas. Home of the Von Erichs' long feud with the Fabulous Freebirds.",
-      "runs": [
-        ["1981-12-26", "1991-06-08"]],
+      "runs": [["1981-12-26", "1991-06-08"]],
       "recaps": ["World Class Championship Wrestling TV"],
-      "off": ["1982-12-25"],
       "tvmaze": 10402,
       "reviews411": ["world-class-championship-wrestling"]
     },
@@ -169,100 +173,125 @@
       "title": "WWF Superstars",
       "aliases": ["WWF Superstars of Wrestling", "WWE Superstars of Wrestling"],
       "year": 1986,
+      "tmdb": 823,
       "tvdb": 384769,
       "studio": "WWE",
       "summary": "The World Wrestling Federation's flagship syndicated show before Monday Night Raw, mixing short matches with interviews and the angles that built to pay-per-view.",
-      "runs": [
-        ["1986-09-06", "1996-09-14"],
-        ["1996-09-22", "2001-08-19"]],
+      "runs": [["1986-09-06", "1996-09-14"], ["1996-09-22", "2001-08-19"]],
       "recaps": ["WWF Superstars"],
-      "reviews411": ["wwf-superstars", "wwf-superstars-of-wrestling"]
+      "reviews411": ["wwf-superstars", "wwf-superstars-of-wrestling"],
+      "pages": {
+        "history": [
+          ["wwf-superstars-{}", 1986, 1997]],
+        "crazymax": [
+          ["superstars-1992-results-2", 1992, 1992]]}
     },
     {
       "key": "challenge",
       "title": "WWF Wrestling Challenge",
       "aliases": ["Wrestling Challenge"],
       "year": 1986,
+      "tmdb": 585,
       "tvdb": 73985,
       "studio": "WWE",
       "summary": "The World Wrestling Federation's second syndicated show, running alongside Superstars from 1986 to 1995.",
-      "runs": [
-        ["1986-09-06", "1986-12-27"],
-        ["1987-01-04", "1995-08-27"]],
+      "runs": [["1986-09-06", "1986-12-27"], ["1987-01-04", "1995-08-27"]],
       "recaps": ["WWF Wrestling Challenge"],
       "tvmaze": 33098,
-      "reviews411": ["wwf-wrestling-challenge"]
+      "reviews411": ["wwf-wrestling-challenge"],
+      "pages": {
+        "history": [
+          ["wwf-wrestling-challenge-{}", 1986, 1995]]}
     },
     {
       "key": "shotgun",
       "title": "WWF Shotgun Saturday Night",
       "aliases": ["Shotgun Saturday Night"],
       "year": 1997,
+      "tmdb": 13101,
       "tvdb": 401286,
       "studio": "WWE",
       "summary": "A late-night WWF show that began in New York nightclubs in January 1997, then settled into a regular weekend show until 1999.",
-      "runs": [
-        ["1997-01-04", "1999-08-21"]],
+      "runs": [["1997-01-04", "1999-08-21"]],
       "recaps": ["WWF Shotgun Saturday Night"],
-      "tvmaze": 27909
+      "tvmaze": 27909,
+      "pages": {
+        "history": [
+          ["wwf-shotgun-{}", 1997, 1999]]}
     },
     {
       "key": "heat",
       "title": "WWF Sunday Night Heat",
       "aliases": ["Sunday Night Heat", "WWE Sunday Night Heat", "WWF Heat", "WWE Heat"],
       "year": 1998,
+      "tmdb": 30188,
       "tvdb": 72174,
       "studio": "WWE",
       "summary": "The WWF's Sunday show from August 1998, often used to warm up for that night's pay-per-view, and later a home for wrestlers further down the Raw card.",
-      "runs": [
-        ["1998-08-02", "2005-12-25"]],
+      "runs": [["1998-08-02", "2005-12-25"]],
       "recaps": ["WWF Heat", "WWE Heat"],
-      "tvmaze": 27898
+      "tvmaze": 27898,
+      "pages": {
+        "history": [
+          ["wwf-sunday-night-heat-{}", 1998, 1999]]}
     },
     {
       "key": "velocity",
       "title": "WWE Velocity",
       "aliases": ["Velocity (WWE)"],
       "year": 2002,
+      "tmdb": 533,
       "tvdb": 405249,
       "studio": "WWE",
       "summary": "SmackDown's weekend companion show from 2002 to 2006, with room for cruiserweights and tag teams.",
-      "runs": [
-        ["2002-05-25", "2006-06-10"]],
+      "runs": [["2002-05-25", "2006-06-10"]],
       "recaps": ["WWE Velocity"],
-      "tvmaze": 27904
+      "tvmaze": 27904,
+      "pages": {
+        "history": [
+          ["wwe-velocity-{}", 2004, 2005]]}
     },
     {
       "key": "wcwsn",
       "title": "WCW Saturday Night",
       "aliases": ["WCW Saturday Night on TBS"],
       "year": 1992,
+      "tmdb": 197,
       "tvdb": 71062,
       "studio": "World Championship Wrestling",
       "summary": "World Championship Wrestling's long-running Saturday evening show on TBS, its flagship until Monday Nitro arrived in 1995.",
-      "runs": [
-        ["1992-04-04", "2000-08-19"]],
-      "off": ["1997-05-03", "1999-12-25", "2000-01-01"],
-      "recaps": ["WCW Saturday Night"]
+      "runs": [["1992-04-04", "2000-08-19"]],
+      "off": ["1999-12-25", "2000-01-01"],
+      "recaps": ["WCW Saturday Night"],
+      "pages": {
+        "history": [
+          ["wcw-saturday-night-{}", 1992, 2000]],
+        "crazymax": [
+          ["saturday-night-1994-results-2", 1994, 1994]]}
     },
     {
       "key": "ecwtnn",
       "title": "ECW on TNN",
       "aliases": ["Extreme Championship Wrestling on TNN"],
       "year": 1999,
+      "tmdb": 1581,
       "tvdb": 76780,
       "studio": "Extreme Championship Wrestling",
       "summary": "Extreme Championship Wrestling's only national cable show, on TNN from August 1999 to October 2000.",
-      "runs": [
-        ["1999-08-27", "2000-10-06"]],
+      "runs": [["1999-08-27", "2000-10-06"]],
       "recaps": ["ECW on TNN"],
-      "tvmaze": 25029
+      "tvmaze": 25029,
+      "pages": {
+        "crazymax": [
+          ["ecw-tnn99-results", 1999, 1999],
+          ["ecw-tnn00-results", 2000, 2000]]}
     },
     {
       "key": "rampage",
       "title": "AEW Rampage",
       "aliases": ["All Elite Wrestling: Rampage"],
       "year": 2021,
+      "tmdb": 126997,
       "tvmaze": 55432,
       "tvdb": 403243,
       "studio": "AEW",
@@ -273,6 +302,7 @@
       "title": "AEW Dark",
       "aliases": ["All Elite Wrestling: Dark"],
       "year": 2019,
+      "tmdb": 108847,
       "tvmaze": 48302,
       "tvdb": 370561,
       "studio": "AEW",
@@ -284,6 +314,7 @@
       "title": "AEW Dark: Elevation",
       "aliases": ["AEW Dark Elevation", "AEW Elevation"],
       "year": 2021,
+      "tmdb": 120691,
       "tvmaze": 53780,
       "tvdb": 398727,
       "studio": "AEW",
@@ -293,17 +324,22 @@
       "key": "mainevent",
       "title": "WWE Main Event",
       "year": 2012,
+      "tmdb": 46707,
       "tvmaze": 16753,
       "tvdb": 374470,
       "studio": "WWE",
       "recaps": ["WWE Main Event"],
-      "reviews411": ["wwe-main-event"]
+      "reviews411": ["wwe-main-event"],
+      "pages": {
+        "history": [
+          ["wwe-main-event-{}", 2012, 2013]]}
     },
     {
       "key": "nxtuk",
       "title": "WWE NXT UK",
       "aliases": ["NXT UK"],
       "year": 2018,
+      "tmdb": 83217,
       "tvmaze": 39053,
       "tvdb": 354295,
       "studio": "WWE",
@@ -314,6 +350,7 @@
       "title": "WWE NXT Level Up",
       "aliases": ["NXT Level Up", "WWE NXT: Level Up"],
       "year": 2022,
+      "tmdb": 157756,
       "tvmaze": 61086,
       "tvdb": 416501,
       "studio": "WWE",
@@ -324,6 +361,7 @@
       "title": "WWE Evolve",
       "aliases": ["WWE EVOLVE"],
       "year": 2025,
+      "tmdb": 283534,
       "tvmaze": 82403,
       "studio": "WWE",
       "reviews411": ["wwe-evolve", "halls-evolve"]
@@ -333,6 +371,7 @@
       "title": "WWE 205 Live",
       "aliases": ["205 Live"],
       "year": 2016,
+      "tmdb": 68921,
       "tvmaze": 22536,
       "tvdb": 323420,
       "studio": "WWE",
@@ -343,36 +382,26 @@
       "title": "WWE Saturday Night's Main Event",
       "aliases": ["Saturday Night's Main Event", "WWF Saturday Night's Main Event"],
       "year": 1985,
+      "tmdb": 477,
       "tvmaze": 5757,
       "tvdb": 71114,
       "studio": "WWE",
       "recaps": [
-        "WWE Saturday Night’s Main Event",
-        "WWF SNME",
-        "WWE Saturday Night’s Main Event"
-      ],
+        "WWE Saturday Night’s Main Event", "WWF SNME",
+        "WWE Saturday Night’s Main Event"],
       "reviews411": ["saturday-nights-main-event"],
       "titled": true,
       "season_starts": [
-        "1985-05-11",
-        "1986-01-04",
-        "1987-01-03",
-        "1988-01-02",
-        "1989-01-07",
-        "1990-01-27",
-        "1991-04-27",
-        "1992-02-08",
-        "2006-03-18",
-        "2007-06-02",
-        "2008-08-02",
-        "2024-12-14"
-      ]
+        "1985-05-11", "1986-01-04", "1987-01-03", "1988-01-02", "1989-01-07",
+        "1990-01-27", "1991-04-27", "1992-02-08", "2006-03-18", "2007-06-02",
+        "2008-08-02", "2024-12-14"]
     },
     {
       "key": "aaa",
       "title": "Lucha Libre AAA",
       "aliases": ["WWE Lucha Libre AAA", "AAA on Fox", "Lucha Libre AAA on Fox"],
       "year": 2026,
+      "tmdb": 289380,
       "tvmaze": 89983,
       "tvdb": 472889,
       "studio": "WWE",
@@ -384,54 +413,74 @@
       "title": "WCW Monday Nitro",
       "aliases": ["WCW Nitro", "Monday Nitro"],
       "year": 1995,
+      "tmdb": 1837,
       "tvmaze": 9394,
       "tvdb": 76962,
       "studio": "World Championship Wrestling",
       "recaps": ["WCW Nitro", "WCW Monday Nitro"],
-      "reviews411": ["wcw-monday-nitro", "monday-nitro", "wcw-nitro"]
+      "reviews411": ["wcw-monday-nitro", "monday-nitro", "wcw-nitro"],
+      "pages": {
+        "history": [
+          ["wcw-monday-nitro-{}", 1995, 2001]]},
+      "live": "Monday Nitro"
     },
     {
       "key": "thunder",
       "title": "WCW Thunder",
       "year": 1998,
+      "tmdb": 708,
       "tvmaze": 39473,
       "tvdb": 76782,
       "studio": "World Championship Wrestling",
       "recaps": ["WCW Thunder"],
-      "reviews411": ["wcw-thunder"]
+      "reviews411": ["wcw-thunder"],
+      "pages": {
+        "history": [
+          ["wcw-thunder-{}", 1998, 2001]]},
+      "live": "Thunder"
     },
     {
       "key": "hardcoretv",
       "title": "ECW Hardcore TV",
       "aliases": ["ECW Hardcore Television"],
       "year": 1993,
+      "tmdb": 14774,
       "tvmaze": 25028,
       "tvdb": 76781,
       "studio": "Extreme Championship Wrestling",
       "recaps": ["ECW Hardcore TV"],
-      "reviews411": ["ecw-hardcore-tv"]
+      "reviews411": ["ecw-hardcore-tv"],
+      "pages": {
+        "history": [
+          ["ecw-hardcore-tv-1996", 1996, 1996],
+          ["ecw-hardcore-tv-2000", 2000, 2000]],
+        "crazymax": [
+          ["ecw-{}-results", 1993, 2000]]}
     },
     {
       "key": "ecw",
       "title": "ECW",
       "aliases": [
-        "WWE ECW",
-        "ECW on Sci-Fi",
-        "ECW on Syfy",
-        "Extreme Championship Wrestling"
-      ],
+        "WWE ECW", "ECW on Sci-Fi", "ECW on Syfy",
+        "Extreme Championship Wrestling"],
       "year": 2006,
+      "tmdb": 3894,
       "tvmaze": 10404,
       "tvdb": 79859,
       "studio": "WWE",
       "recaps": ["ECW on SCI-FI"],
-      "titled": true
+      "titled": true,
+      "pages": {
+        "history": [
+          ["ecw-on-scifi-{}", 2006, 2009],
+          ["ecw-on-syfy-2010", 2010, 2010]]}
     },
     {
       "key": "metal",
       "title": "WWF Metal",
       "aliases": ["WWE Metal"],
       "year": 1999,
+      "tmdb": 11063,
       "tvmaze": 27905,
       "tvdb": 426958,
       "studio": "WWE",
@@ -442,24 +491,24 @@
       "title": "Ring of Honor Wrestling",
       "aliases": ["ROH TV", "ROH Wrestling", "Ring of Honor", "ROH on HonorClub"],
       "year": 2011,
+      "tmdb": 17543,
       "tvmaze": 25153,
       "tvdb": 337368,
       "studio": "Ring of Honor",
       "recaps": ["ROH TV", "ROH Wrestling"],
       "reviews411": [
-        "roh-tv",
-        "ring-of-honor",
-        "ring-of-honor-tv",
-        "roh-on-honorclub",
-        "roh-on-honor-club",
-        "roh"
-      ]
+        "roh-tv", "ring-of-honor", "ring-of-honor-tv", "roh-on-honorclub",
+        "roh-on-honor-club", "roh"],
+      "pages": {
+        "history": [
+          ["ring-of-honor-on-sinclair", 2011, 2013]]}
     },
     {
       "key": "rohhdnet",
       "title": "ROH on HDNet",
       "aliases": ["Ring of Honor Wrestling on HDNet"],
       "year": 2009,
+      "tmdb": 17543,
       "tvmaze": 25120,
       "tvdb": 266806,
       "studio": "Ring of Honor",
@@ -469,6 +518,7 @@
       "key": "lucha",
       "title": "Lucha Underground",
       "year": 2014,
+      "tmdb": 61928,
       "tvmaze": 653,
       "tvdb": 286272,
       "studio": "El Rey Network",
@@ -481,6 +531,7 @@
       "title": "NWA Powerrr",
       "aliases": ["NWA Power"],
       "year": 2019,
+      "tmdb": 95275,
       "tvmaze": 44265,
       "tvdb": 370350,
       "studio": "National Wrestling Alliance",
@@ -492,12 +543,275 @@
       "title": "TNA Xplosion",
       "aliases": ["NWA-TNA Xplosion", "Impact Xplosion"],
       "year": 2002,
+      "tmdb": 628,
       "tvmaze": 9181,
       "tvdb": 350722,
       "studio": "TNA Wrestling",
       "recaps": ["NWA-TNA Xplosion"],
       "reviews411": ["impact-xplosion", "tna-xplosion"],
       "first_season_year": 1
+    },
+    {
+      "key": "championship",
+      "title": "WWF Championship Wrestling",
+      "aliases": ["WWWF Championship Wrestling", "WWE Championship Wrestling"],
+      "year": 1971,
+      "tmdb": 11049,
+      "tvmaze": 25514,
+      "studio": "World Wrestling Federation",
+      "summary": "The World Wide Wrestling Federation's weekly show, filmed in Pennsylvania and hosted for most of its run by Vince McMahon. WWF Superstars of Wrestling took its place in September 1986.",
+      "runs": [["1971-10-02", "1986-08-30"]],
+      "pages": {
+        "history": [
+          ["wwwf-championship-wrestling-{}", 1971, 1978],
+          ["wwf-championship-wrestling-{}", 1979, 1986]]}
+    },
+    {
+      "key": "allstar",
+      "title": "WWF All-Star Wrestling",
+      "aliases": ["WWWF All-Star Wrestling", "WWE All-Star Wrestling"],
+      "year": 1971,
+      "tmdb": 296487,
+      "tvmaze": 48321,
+      "studio": "World Wrestling Federation",
+      "summary": "The WWWF's second weekly hour, filmed in Hamburg, Pennsylvania. It made way for WWF Wrestling Challenge in September 1986.",
+      "runs": [["1971-10-02", "1986-08-30"]],
+      "pages": {
+        "history": [
+          ["wwwf-all-star-wrestling-{}", 1971, 1978],
+          ["wwf-all-star-wrestling-{}", 1979, 1986]]},
+      "reviews411": ["ww?wf-all-star-wrestling"]
+    },
+    {
+      "key": "allamerican",
+      "title": "WWF All American Wrestling",
+      "aliases": ["WWF All-American Wrestling", "All American Wrestling"],
+      "year": 1983,
+      "tmdb": 13136,
+      "studio": "USA Network",
+      "summary": "The World Wrestling Federation's Sunday show on the USA Network, with matches from its other programs. WWF Action Zone replaced it in October 1994.",
+      "runs": [["1983-09-04", "1994-10-16"]],
+      "pages": {
+        "history": [
+          ["wwf-all-american-wrestling-{}", 1983, 1994]]}
+    },
+    {
+      "key": "primetime",
+      "title": "WWF Prime Time Wrestling",
+      "aliases": ["Prime Time Wrestling"],
+      "year": 1985,
+      "tmdb": 10414,
+      "studio": "USA Network",
+      "summary": "Two hours of matches on the USA Network, best known for the studio talk between Gorilla Monsoon and Bobby Heenan. Monday Night Raw took over its slot in January 1993.",
+      "runs": [
+        ["1985-01-01", "1986-01-14"], ["1986-01-20", "1986-09-08"],
+        ["1986-09-16", "1986-09-16"], ["1986-09-22", "1986-09-22"],
+        ["1986-09-30", "1986-09-30"], ["1986-10-09", "1986-10-09"],
+        ["1986-10-14", "1986-10-28"], ["1986-11-03", "1986-11-03"],
+        ["1986-11-11", "1986-12-02"], ["1986-12-11", "1986-12-11"],
+        ["1986-12-17", "1986-12-17"], ["1986-12-23", "1986-12-30"],
+        ["1987-01-05", "1987-01-05"], ["1987-01-14", "1987-01-14"],
+        ["1987-01-19", "1987-02-09"], ["1987-02-13", "1987-02-13"],
+        ["1987-02-23", "1987-06-08"], ["1987-06-17", "1987-06-17"],
+        ["1987-06-22", "1987-09-07"], ["1987-09-17", "1987-11-26"],
+        ["1987-11-30", "1987-11-30"], ["1987-12-10", "1987-12-10"],
+        ["1987-12-14", "1987-12-21"], ["1987-12-31", "1987-12-31"],
+        ["1988-01-04", "1988-01-04"], ["1988-01-12", "1988-01-12"],
+        ["1988-01-18", "1988-02-01"], ["1988-02-11", "1988-02-11"],
+        ["1988-02-19", "1988-02-19"], ["1988-02-29", "1988-08-29"],
+        ["1988-09-06", "1988-11-29"], ["1988-12-05", "1989-02-06"],
+        ["1989-02-16", "1989-02-16"], ["1989-02-20", "1989-08-07"],
+        ["1989-08-13", "1989-08-13"], ["1989-08-21", "1989-11-06"],
+        ["1989-11-12", "1989-11-12"], ["1989-11-20", "1990-02-05"],
+        ["1990-02-14", "1990-02-14"], ["1990-02-19", "1990-08-13"],
+        ["1990-08-19", "1990-08-19"], ["1990-08-27", "1990-11-12"],
+        ["1990-11-18", "1990-11-18"], ["1990-11-26", "1991-03-11"],
+        ["1991-03-17", "1991-03-17"], ["1991-03-26", "1991-05-28"],
+        ["1991-06-03", "1991-08-12"], ["1991-08-18", "1991-09-01"],
+        ["1991-09-09", "1991-11-18"], ["1991-11-24", "1991-11-24"],
+        ["1991-12-02", "1992-03-23"], ["1992-03-29", "1992-03-29"],
+        ["1992-04-06", "1992-08-17"], ["1992-08-23", "1992-09-06"],
+        ["1992-09-14", "1992-11-16"], ["1992-11-22", "1992-11-22"],
+        ["1992-11-30", "1993-01-04"]],
+      "pages": {
+        "history": [
+          ["wwf-prime-time-wrestling-{}", 1985, 1992]]},
+      "reviews411": ["wwf-prime-time-wrestling"]
+    },
+    {
+      "key": "mania",
+      "title": "WWF Mania",
+      "aliases": ["Mania", "WWE Mania"],
+      "year": 1993,
+      "tmdb": 11893,
+      "studio": "USA Network",
+      "summary": "A Saturday morning look back at the week in the World Wrestling Federation, hosted from a studio by Todd Pettengill.",
+      "runs": [["1993-01-09", "1996-08-31"]],
+      "pages": {
+        "history": [
+          ["wwf-mania", 1993, 1996]]}
+    },
+    {
+      "key": "actionzone",
+      "title": "WWF Action Zone",
+      "aliases": ["WWF The Action Zone", "Action Zone"],
+      "year": 1994,
+      "tmdb": 13130,
+      "studio": "USA Network",
+      "summary": "The World Wrestling Federation's Sunday show on the USA Network from October 1994, which began with exclusive matches and turned into a highlights show.",
+      "runs": [["1994-10-23", "1996-08-25"], ["1996-09-02", "1996-09-16"]],
+      "pages": {
+        "crazymax": [
+          ["actionzone-{}-results", 1994, 1996]]}
+    },
+    {
+      "key": "wcwtbs",
+      "title": "World Championship Wrestling",
+      "aliases": [
+        "NWA World Championship Wrestling",
+        "World Championship Wrestling (TBS)",
+        "WCW World Championship Wrestling"],
+      "year": 1985,
+      "tmdb": 300722,
+      "tvmaze": 10405,
+      "studio": "TBS",
+      "summary": "Jim Crockett Promotions' two hours from the WTBS studios in Atlanta every Saturday evening, and later WCW's. It was renamed WCW Saturday Night in April 1992.",
+      "runs": [
+        ["1985-04-06", "1991-01-12"], ["1991-01-20", "1991-01-20"],
+        ["1991-01-26", "1992-03-28"]],
+      "pages": {
+        "history": [
+          ["world-championship-wrestling-{}", 1985, 1991],
+          ["wcw-saturday-night-1992", 1992, 1992]]}
+    },
+    {
+      "key": "worldwide",
+      "title": "WCW WorldWide",
+      "aliases": [
+        "NWA World Wide Wrestling", "World Wide Wrestling", "NWA Worldwide",
+        "NWA WorldWide Wrestling", "WCW World Wide",
+        "WCW Worldwide Wrestling"],
+      "year": 1983,
+      "tmdb": 413,
+      "studio": "World Championship Wrestling",
+      "summary": "Jim Crockett Promotions' syndicated hour from the Carolinas, which became WCW's and ran until the company was sold in 2001.",
+      "runs": [
+        ["1983-01-01", "1986-11-29"], ["1986-12-07", "1986-12-14"],
+        ["1986-12-20", "1989-01-28"], ["1989-02-05", "1989-02-05"],
+        ["1989-02-11", "1995-02-25"], ["1995-03-05", "1995-05-07"],
+        ["1995-05-13", "1996-06-29"], ["1996-07-07", "1996-09-15"],
+        ["1996-09-21", "1996-11-09"], ["1996-11-17", "1997-03-02"],
+        ["1997-03-08", "1997-03-22"], ["1997-03-30", "1997-03-30"],
+        ["1997-04-05", "1997-11-15"], ["1997-11-23", "1997-12-28"],
+        ["1998-01-03", "1998-12-12"], ["1998-12-21", "1999-01-04"],
+        ["1999-01-09", "2001-03-24"], ["2001-04-01", "2001-04-01"]],
+      "pages": {
+        "history": [
+          ["nwa-worldwide-{}", 1983, 1991],
+          ["wcw-worldwide-{}", 1992, 2000]]}
+    },
+    {
+      "key": "wcwmain",
+      "title": "WCW Main Event",
+      "aliases": ["NWA Main Event", "NWA Main Event Wrestling"],
+      "year": 1988,
+      "tmdb": 4663,
+      "studio": "TBS",
+      "summary": "The Sunday evening show on TBS of Jim Crockett Promotions and then WCW.",
+      "runs": [
+        ["1988-04-03", "1995-11-26"], ["1995-12-04", "1996-01-01"],
+        ["1996-01-07", "1996-09-15"], ["1996-09-21", "1997-05-31"],
+        ["1997-06-06", "1997-11-07"], ["1997-11-15", "1998-01-03"]],
+      "pages": {
+        "history": [
+          ["nwa-main-event-{}", 1988, 1990],
+          ["wcw-main-event-{}", 1991, 1997]]}
+    },
+    {
+      "key": "powerhour",
+      "title": "WCW Power Hour",
+      "aliases": ["NWA Power Hour"],
+      "year": 1989,
+      "tmdb": 9979,
+      "studio": "TBS",
+      "summary": "An hour of wrestling on TBS, on Friday nights at first and on Saturday mornings from late 1990.",
+      "runs": [
+        ["1989-06-23", "1989-08-04"], ["1989-08-12", "1989-08-12"],
+        ["1989-08-18", "1990-06-29"], ["1990-07-07", "1990-07-14"],
+        ["1990-07-22", "1990-07-22"], ["1990-07-31", "1990-07-31"],
+        ["1990-08-05", "1990-08-05"], ["1990-08-10", "1990-10-26"],
+        ["1990-11-03", "1994-02-05"]],
+      "pages": {
+        "history": [
+          ["nwa-power-hour-{}", 1989, 1990],
+          ["wcw-power-hour-{}", 1991, 1994]]}
+    },
+    {
+      "key": "tnt",
+      "title": "Tuesday Night Titans",
+      "aliases": ["WWF Tuesday Night Titans", "TNT"],
+      "year": 1984,
+      "tmdb": 10314,
+      "studio": "USA Network",
+      "summary": "Vince McMahon and Lord Alfred Hayes' talk show on the USA Network, with the World Wrestling Federation's stars as guests and matches in between.",
+      "runs": [
+        ["1984-05-29", "1985-06-11"], ["1985-06-21", "1986-04-04"],
+        ["1986-04-09", "1986-05-21"]],
+      "pages": {
+        "history": [
+          ["wwf-tuesday-night-titans", 1984, 1986]]}
+    },
+    {
+      "key": "wwesuperstars",
+      "title": "WWE Superstars",
+      "aliases": ["WWE Superstars (2009)"],
+      "year": 2009,
+      "tmdb": 16281,
+      "studio": "World Wrestling Entertainment",
+      "summary": "An hour with the Superstars who weren't on Raw or SmackDown that week, on WGN America and later online.",
+      "runs": [["2009-04-16", "2016-11-24"]],
+      "pages": {
+        "history": [
+          ["wgnsuperstars10wwe-superstars-2010", 2010, 2010],
+          ["wwe-superstars-{}", 2009, 2013]]}
+    },
+    {
+      "key": "morningslam",
+      "title": "WWE Saturday Morning Slam",
+      "aliases": ["Saturday Morning Slam"],
+      "year": 2012,
+      "tmdb": 46706,
+      "tvmaze": 16909,
+      "studio": "The CW",
+      "pages": {
+        "history": [
+          ["wwe-saturday-morning-slam-{}", 2012, 2013]]}
+    },
+    {
+      "key": "powerpro",
+      "title": "Power Pro Wrestling",
+      "aliases": [
+        "UWF Power Pro Wrestling", "Mid-South Power Pro Wrestling",
+        "Power Pro Wrestling (UWF)"],
+      "year": 1984,
+      "tmdb": 299484,
+      "studio": "Mid-South Wrestling Association",
+      "summary": "The second weekly hour of Bill Watts' Mid-South Wrestling, which went on as part of the Universal Wrestling Federation.",
+      "runs": [
+        ["1984-06-16", "1985-12-21"], ["1985-12-29", "1986-03-02"],
+        ["1986-03-08", "1987-12-05"]],
+      "reviews411": ["(?:uwf|mid-south)-power-pro-wrestling"]
+    },
+    {
+      "key": "georgia",
+      "title": "Georgia Championship Wrestling",
+      "aliases": ["NWA Georgia Championship Wrestling"],
+      "year": 1979,
+      "tmdb": 332303,
+      "studio": "TBS",
+      "summary": "Gordon Solie's two hours from the studio of Superstation WTBS in Atlanta, the first wrestling show to be seen all over the country on cable. The World Wrestling Federation bought its slot in July 1984.",
+      "runs": [["1979-01-06", "1984-07-07"]],
+      "reviews411": ["georgia-championship-wrestling"]
     }
   ]
 }

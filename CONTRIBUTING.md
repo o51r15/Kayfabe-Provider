@@ -13,7 +13,7 @@ curl -s "http://your-server:8084/kayfabe/selftest?q=Mid-South+Wrestling" | pytho
 curl -s http://your-server:8084/health | python3 -m json.tool
 ```
 
-There are no credentials anywhere in this provider, so both are safe to paste.
+Neither of them shows a key, so both are safe to paste.
 
 Include those and your Plex version. For a wrong or missing card, give the show
 and the air date. For a matching problem, set `KAYFABE_LOG_LEVEL=DEBUG` and
@@ -62,6 +62,8 @@ anywhere with nothing installed.
   are in-process, and a second worker would be a second reader asking the same
   sites at the same time.
 - Two seconds between requests to a site is the floor, whatever is configured.
+- Every piece of data has to stay with its source, so the endpoints in
+  `views.py` can leave it out. Nothing of TMDB's may turn up on `/kayfabe/public`.
 - Only facts are kept from a recap: names, titles held, results, the place and
   the hosts. The recap's text is never stored, logged or sent.
 
@@ -70,8 +72,8 @@ anywhere with nothing installed.
 Open against `main`. CI runs the tests on every push.
 
 Say what broke and how you reproduced it, and keep each commit to one change.
-A new show in the catalog is welcome if its numbering matches TheTVDB's; say
-how you checked.
+A new show in the catalog is welcome. Say where its air dates are from, and
+please don't copy them out of TheTVDB: its terms don't allow passing them on.
 
 ## Scope
 

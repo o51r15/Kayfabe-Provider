@@ -2,7 +2,7 @@
 
 The catalog comes first: a show there is either named like the title (or
 by one of its other names) or it isn't. A title it doesn't have is looked
-up on TVmaze, where only wrestling counts.
+up on TVmaze, and then on TMDB, where only wrestling counts.
 
 Scores are the TheTVDB provider's: a sure match is 100, a show with the
 name but the wrong year 60, and Plex's automatic match only ever gets sure
@@ -11,7 +11,7 @@ ones, because a wrong match looks right and an unmatched one can be fixed.
 import re
 import unicodedata
 
-from . import catalog, mapping, maze
+from . import catalog, mapping, maze, tmdb
 
 SCORE_SURE, SCORE_FLOOR = 100, 82
 SCORE_YEARS_OFF, SCORE_GUESS = 60, 50
@@ -45,7 +45,7 @@ def names(show):
     out = set()
     for name in [show['title']] + list(show.get('aliases') or []):
         out |= forms(name)
-        if show.get('numbers') == 'tvmaze':
+        if show.get('numbers'):
             # Sonarr's folders say "All Elite Wrestling - Battle of the
             # Belts" and "The Monday Night War" for TVmaze's "AEW: Battle of
             # the Belts" and "WWE Monday Night War". Only for a name that
@@ -73,6 +73,9 @@ def score(show, wanted, year=None):
 
 
 def fits_year(show, year):
+    if show.get('span') and show['span'][0]:
+        first, last = show['span']
+        return int(first[:4]) - 1 <= int(year) <= int(last[:4]) + 1
     rows = catalog.rows(show['key'])
     if not rows:
         return abs(int(year) - (show.get('year') or int(year))) <= 1
@@ -90,9 +93,34 @@ def search(title):
     return found or (maze.search(short) if short != plain else [])
 
 
+def search_tmdb(title):
+    """The entries for a name on TMDB."""
+    plain = re.sub(r'\s*[:_]\s*|\s+[-\u2013]\s+', ' ', title)
+    rows = [tmdb.show(n) for n in tmdb.search(plain)]
+    return [catalog.from_tmdb(r) for r in rows if r and tmdb.is_wrestling(r)]
+
+
 def _scored(shows, wanted, year):
     found = [(show, score(show, wanted, year)) for show in shows]
     return sorted((f for f in found if f[1]), key=lambda f: -f[1])
+
+
+def _unique(found):
+    """Sure matches with the fuller of the two lists, and each show once."""
+    out, seen = [], set()
+    for show, points in found:
+        if points >= SCORE_FLOOR:
+            show = catalog.best(show)
+        ids = {show['key']}
+        if show.get('tmdb'):
+            ids.add(show['tmdb'])
+        elif points >= SCORE_FLOOR:
+            ids.add(catalog.tmdb_id(show) or show['key'])
+        if ids & seen:
+            continue
+        seen |= ids
+        out.append((show, points))
+    return out
 
 
 def find(hints, title_keys=mapping.TITLE_KEYS, by_file=True):
@@ -116,6 +144,10 @@ def find(hints, title_keys=mapping.TITLE_KEYS, by_file=True):
                     if show['key'] not in have]
             found = sorted(found + _scored(more, wanted, year),
                            key=lambda f: -f[1])
+            if not found or found[0][1] < SCORE_SURE:
+                found = sorted(found + _scored(search_tmdb(title), wanted,
+                                               year), key=lambda f: -f[1])
+            found = _unique(found)
         # A title Plex sent is what it means; the filename only helps when
         # there wasn't one.
         if found or raw:

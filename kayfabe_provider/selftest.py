@@ -4,7 +4,7 @@ The failure that matters most is silent: if a provider answers an empty
 container, Plex logs 'Primary provider failed to return a result, skipping
 item' and quietly reverts the library to its built-in agent.
 """
-from . import catalog, matching, maze, series, sources
+from . import catalog, matching, maze, series, sources, tmdb
 from .config import config
 
 
@@ -25,6 +25,8 @@ def run(query, identifier):
             catalog.rows(found[0][0]['key'])
     except maze.Unavailable:
         return fail('TVmaze did not answer')
+    except tmdb.Unavailable:
+        return fail('TMDB did not answer')
     if not found or found[0][1] < matching.SCORE_FLOOR:
         return fail('no wrestling show named %r' % query)
     show = found[0][0]

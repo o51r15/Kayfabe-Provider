@@ -158,7 +158,8 @@ def people(side):
                                         m.group(0)), side)
     text = PAREN_RE.sub(bracket, text)
     out = []
-    for part in re.split(r'(?:,\s*|\s+&\s+|\s+and\s+|\s*,\s*&\s*)', text):
+    for part in re.split(r'(?:\s*,\s*(?:&|and\b)\s*|,\s*|\s+&\s+|\s+and\s+)',
+                         text):
         if '\x00' in part and members:
             out += SPLIT_RE.split(members.pop(0))
             continue

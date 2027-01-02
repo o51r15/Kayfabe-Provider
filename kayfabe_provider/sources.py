@@ -1,5 +1,7 @@
 """Where the match cards come from, and when they're fetched.
 
+* The History of WWE and CrazyMax list a year of a show on one page (see
+  pages.py), so they are asked first: one request and the season is there.
 * Wrestling Recaps (wrestlingrecaps.com) is a WordPress site with its
   public API open. A search of post titles lists every recap of a show,
   100 at a time, and the recaps themselves come 20 to a request, so a
@@ -22,7 +24,7 @@ import logging
 import re
 import threading
 
-from . import cache_store, cards, catalog, web
+from . import cache_store, cards, catalog, pages, web
 from .cache_core import Cache, MISSING, NEGATIVE
 from .config import config
 
@@ -45,6 +47,66 @@ def cache_stats():
     store = _cache.store
     stats['file'] = store.stats() if store is not None else {'enabled': False}
     return stats
+
+
+# ------------------------------------------------------- a year to the page
+
+def _page_names(show, years, only=None):
+    """[address] of the pages with a show's episodes of some years.
+
+    In the catalog: {"history": [["wwf-superstars-{}", 1986, 1997]]}, with
+    {} for the year, or without one when a single page has them all."""
+    sites = {'history': config.history and config.history_base,
+             'crazymax': config.crazymax and config.crazymax_base}
+    out = []
+    for site, listed in (show.get('pages') or {}).items():
+        if not _wanted({'history': 'historyofwwe'}.get(site, site), only):
+            continue
+        for name, first, last in listed if sites.get(site) else []:
+            out += ['%s/%s/' % (sites[site], name.format(year))
+                    for year in years if first <= year <= last]
+    return list(dict.fromkeys(out))
+
+
+def _wanted(site, only):
+    """`only` is the sites an endpoint is for (see views.py), None for
+    all."""
+    return only is None or site in only
+
+
+def _years(rows):
+    return sorted({r['year'] for r in rows})
+
+
+def _fetch_pages(show, rows, only=None):
+    """Read the pages for some episodes. -> False when a site failed."""
+    for url in _page_names(show, _years(rows), only):
+        key = ('page2', url)
+        if _cache.get(key, config.card_ttl) is not MISSING:
+            continue
+        resp = web.get(url)
+        if resp is None:
+            return False
+        if resp.status_code != 200:
+            _cache.put(key, NEGATIVE)
+            continue
+        found = pages.read(resp.text, show.get('live') or '')
+        if not found:
+            log.warning('%s: no episodes found on it', url)
+        _cache.put(key, found)
+    return True
+
+
+def _page_cards(show, rows, only=None):
+    """(episode id, card) for what has been read."""
+    for url in _page_names(show, _years(rows), only):
+        found = _cache.get(('page2', url), config.card_ttl)
+        if found in (MISSING, NEGATIVE):
+            continue
+        for day, card in found.items():
+            row = catalog.slot(show['key'], day)
+            if row:
+                yield row['id'], card
 
 
 # --------------------------------------------------------- Wrestling Recaps
@@ -300,22 +362,31 @@ def _aired(row):
                            - datetime.timedelta(days=2)).isoformat()
 
 
-def _read_season(key, season):
+def _read_season(key, season, only=None):
     """Fetch everything for one season. -> True when nothing failed."""
     show = catalog.show(key)
     rows = [r for r in catalog.rows(key)
             if r['season'] == season and _aired(r)]
-    ok = True
-    if config.recaps and show.get('recaps') and rows:
+    ok = _fetch_pages(show, rows, only)
+
+    def bare():
+        have = season_cards(key, season, only)
+        return [r for r in rows
+                if not (have.get(r['id']) or {}).get('matches')]
+    if show.get('pages'):
+        rows = bare()
+    if config.recaps and show.get('recaps') and rows and \
+            _wanted('wrestlingrecaps', only):
         slugs = _recap_slugs(show)
         ok = slugs is not None and _fetch_recaps(
-            [s for r in rows for s in slugs.get(r['id'], [])])
-    if config.reviews_411 and show.get('reviews411') and rows:
+            [s for r in rows for s in slugs.get(r['id'], [])]) and ok
+    if config.reviews_411 and show.get('reviews411') and rows and \
+            _wanted('411mania', only):
         listed = reviews()
         if listed is None:
             return False
         found = _reviews_of(show, listed)
-        have = season_cards(key, season)
+        have = season_cards(key, season, only)
         # Newest first: the one somebody is waiting for.
         for row in reversed(rows):
             if (have.get(row['id']) or {}).get('matches'):
@@ -329,11 +400,11 @@ def _read_season(key, season):
     return ok
 
 
-def season_cards(key, season):
+def season_cards(key, season, only=None):
     """episode id -> card, from the cache only."""
     show = catalog.show(key)
     slugs, found = {}, {}
-    if config.recaps:
+    if config.recaps and _wanted('wrestlingrecaps', only):
         for prefix in show.get('recaps') or []:
             listed = _cache.get(('index', prefix), config.index_ttl)
             if listed in (MISSING, NEGATIVE):
@@ -346,15 +417,18 @@ def season_cards(key, season):
                     slugs.setdefault(row['id'], []).append(('recap', slug))
     listed = _cache.get(('411-index-kept',), config.card_ttl)
     if config.reviews_411 and show.get('reviews411') and \
-            listed not in (MISSING, NEGATIVE):
+            _wanted('411mania', only) and listed not in (MISSING, NEGATIVE):
         for row, names in _reviews_of(show, listed).items():
             slugs.setdefault(row, []).extend(('411', n) for n in names)
-    for row in catalog.rows(key):
-        if row['season'] == season:
-            card = _best(_cache.get(k, config.card_ttl)
-                         for k in slugs.get(row['id'], []))
-            if card:
-                found[row['id']] = card
+    rows = [r for r in catalog.rows(key) if r['season'] == season]
+    listed = {}
+    for episode, card in _page_cards(show, rows, only):
+        listed.setdefault(episode, []).append(card)
+    for row in rows:
+        card = _best(listed.get(row['id'], []) + [
+            _cache.get(k, config.card_ttl) for k in slugs.get(row['id'], [])])
+        if card:
+            found[row['id']] = card
     return found
 
 
@@ -374,14 +448,14 @@ class Reader(object):
         self._jobs = {}
         self._running = 0
 
-    def ask(self, key, season):
-        """-> the job for a season: {'done': Event, 'ok': bool}."""
+    def ask(self, *what):
+        """-> the job for a (show, season, sites): {'done': Event, 'ok': bool}."""
         with self._lock:
-            job = self._jobs.get((key, season))
+            job = self._jobs.get(what)
             if job is None:
                 job = {'done': threading.Event(), 'ok': None}
-                self._jobs[(key, season)] = job
-                self._queue.append((key, season))
+                self._jobs[what] = job
+                self._queue.append(what)
                 if self._running < self.THREADS:
                     self._running += 1
                     threading.Thread(target=self._run, name='recap-reader',
@@ -398,35 +472,37 @@ class Reader(object):
                 if not self._queue:
                     self._running -= 1
                     return
-                key, season = self._queue.popleft()
-                job = self._jobs[(key, season)]
+                what = self._queue.popleft()
+                job = self._jobs[what]
             try:
-                job['ok'] = _read_season(key, season)
+                job['ok'] = _read_season(*what)
             except Exception:
-                log.exception('reading %s season %s failed', key, season)
+                log.exception('reading %s season %s failed', *what[:2])
                 job['ok'] = False
             with self._lock:
-                self._jobs.pop((key, season), None)
+                self._jobs.pop(what, None)
             job['done'].set()
 
 
 reader = Reader()
 
 
-def read(key, season, wait=None):
+def read(key, season, wait=None, only=None):
     """-> (episode id -> card, state).
 
     state is 'ok', 'reading' (not finished within the wait; carrying on in
     the background) or 'failed' (a site didn't answer).
     """
-    job = reader.ask(key, season)
+    if only == ():
+        return {}, 'ok'
+    job = reader.ask(key, season, only)
     done = job['done'].wait(config.wait if wait is None else wait)
     state = 'ok' if done and job['ok'] else 'failed' if done else 'reading'
     if state != 'ok':
         log.info('%s season %s: %s', key, season,
                  'still being read; the next refresh has the rest'
                  if state == 'reading' else 'a site did not answer')
-    return season_cards(key, season), state
+    return season_cards(key, season, only), state
 
 
 def warm():

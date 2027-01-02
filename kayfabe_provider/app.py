@@ -1,7 +1,8 @@
 """Plex custom metadata provider for professional wrestling.
 
-One provider, at /kayfabe. Who was on each episode comes from wrestling
-sites; TVmaze fills in around them.
+One provider, at /kayfabe, and the same again by source (views.py). Who was
+on each episode comes from wrestling sites; TVmaze and TMDB fill in around
+them.
 
 Implements the provider contract documented at
 https://developer.plex.tv/pms/  (API Info -> Metadata Providers).
@@ -11,7 +12,7 @@ import re
 
 from flask import Flask, jsonify
 
-from . import catalog, maze, series, sources, web
+from . import catalog, maze, series, sources, tmdb, views, web
 from .config import config
 
 log = logging.getLogger(__name__)
@@ -30,15 +31,28 @@ def identifier_problems():
             'followed by letters, numbers and dots only' % config.identifier]
 
 
+def path_of(view):
+    return PATH + ('/' + view.name if view.name else '')
+
+
+def identifier_of(view):
+    return config.identifier + ('.' + view.name if view.name else '')
+
+
 def create_app():
     logging.basicConfig(
         level=getattr(logging, config.log_level.upper(), logging.INFO),
         format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 
     app = Flask(__name__)
-    app.register_blueprint(
-        series.make_provider('kayfabe', config.identifier, config.title),
-        url_prefix=PATH)
+    for view in views.VIEWS:
+        # Each its own identifier: Plex keeps items apart by it.
+        app.register_blueprint(
+            series.make_provider(
+                'kayfabe' + view.name, identifier_of(view),
+                config.title + (' (%s)' % view.title if view.name else ''),
+                view),
+            url_prefix=path_of(view))
 
     @app.route('/health')
     def health():
@@ -46,14 +60,21 @@ def create_app():
             'status': 'ok',
             'provider': {'path': PATH, 'identifier': config.identifier,
                          'title': config.title, 'version': config.version},
+            'endpoints': {path_of(v): sorted(v.sources)
+                          for v in views.VIEWS},
             'shows': len(catalog.shows()),
-            'sources': {'wrestlingRecaps': config.recaps,
+            'sources': {'historyOfWWE': config.history,
+                        'crazymax': config.crazymax,
+                        'commons': config.commons,
+                        'wrestlingRecaps': config.recaps,
                         '411mania': config.reviews_411,
-                        'tvmaze': config.tvmaze},
+                        'tvmaze': config.tvmaze,
+                        'tmdb': tmdb.route() or False},
             'requests': web.stats(),
             'seasonsBeingRead': sources.reader.waiting(),
             'cache': sources.cache_stats(),
             'tvmazeCache': maze.stats(),
+            'tmdb': tmdb.stats(),
             'selftest': '%s/selftest?q=<show>' % PATH,
         })
 
@@ -65,7 +86,7 @@ def create_app():
                    'tvdb': show.get('tvdb'), 'tvmaze': show.get('tvmaze')}
             try:
                 rows = catalog.rows(show['key'])
-            except maze.Unavailable:
+            except (maze.Unavailable, tmdb.Unavailable):
                 rows = []
             if rows:
                 row.update(first=rows[0]['date'], last=rows[-1]['date'],

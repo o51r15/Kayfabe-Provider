@@ -21,6 +21,8 @@ IMDB_HINT_RE = re.compile(r'\bimdb[-_:/ ]+(tt\d+)|^(tt\d+)$', re.I)
 TVMAZE_HINT_RE = re.compile(r'\{?\s*tvmaze[-_: ]+(\d+)\s*\}?', re.I)
 TVMAZE_GUID_RE = re.compile(
     r'^(?:tvmaze://|tv\.plex\.agents\.custom\.tvmaze://show/show-)(\d+)', re.I)
+TMDB_HINT_RE = re.compile(r'\{?\s*tmdb[-_: ]+(\d+)\s*\}?', re.I)
+TMDB_GUID_RE = re.compile(r'(?:themoviedb|tmdb)(?:_tv)?://(?:tv/)?(\d+)', re.I)
 ANY_HINT_RE = re.compile(r'\{(?:tvdb|tmdb|imdb|tvmaze)[^{}]*\}', re.I)
 # TheTVDB ids in the guids other agents leave, TheTVDB-Provider's included.
 TVDB_GUID_RE = re.compile(
@@ -69,15 +71,16 @@ def guid_values(hints):
 
 
 def outside_ids(hints):
-    """-> [(kind, id, from_guid)], kind being 'thetvdb', 'imdb' or
-    'tvmaze'. An id written into a folder or file name was put there on
+    """-> [(kind, id, from_guid)], kind being 'thetvdb', 'imdb',
+    'tvmaze' or 'tmdb'. An id written into a folder or file name was put there on
     purpose; one in a guid was left by an agent."""
     out = []
     for keys in (TITLE_KEYS, SHOW_TITLE_KEYS, FILE_KEYS):
         text = text_of(hint(hints, keys))
         for kind, pattern in (('thetvdb', TVDB_HINT_RE),
                               ('imdb', IMDB_HINT_RE),
-                              ('tvmaze', TVMAZE_HINT_RE)):
+                              ('tvmaze', TVMAZE_HINT_RE),
+                              ('tmdb', TMDB_HINT_RE)):
             found = pattern.search(text)
             if found:
                 out.append((kind, next(g for g in found.groups() if g),
@@ -87,7 +90,8 @@ def outside_ids(hints):
         for kind, pattern in (
                 ('thetvdb', TVDB_HINT_RE if bare else TVDB_GUID_RE),
                 ('imdb', IMDB_HINT_RE),
-                ('tvmaze', TVMAZE_HINT_RE if bare else TVMAZE_GUID_RE)):
+                ('tvmaze', TVMAZE_HINT_RE if bare else TVMAZE_GUID_RE),
+                ('tmdb', TMDB_HINT_RE if bare else TMDB_GUID_RE)):
             found = pattern.search(value)
             if found:
                 out.append((kind, next(g for g in found.groups() if g),
