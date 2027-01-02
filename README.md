@@ -8,7 +8,7 @@ A Plex metadata provider for professional wrestling television, from Raw and Dyn
 
 ## Development
 
-There's no release yet, only the `:dev` image, which follows the latest commit. So far it has run in one Plex library, a small test one with 48 files. Start with a test library of your own, since things can still change before the first release. What was tested and how is on [Development](https://github.com/o51r15/Kayfabe-Provider/wiki/Development).
+There's no release yet, only the `:dev` image, which follows the latest commit. So far it has run on one Plex server, in a small test library and on one show in a real one. Start with a test library of your own, since things can still change before the first release. What was tested and how is on [Development](https://github.com/o51r15/Kayfabe-Provider/wiki/Development).
 
 ## Why
 
